@@ -197,6 +197,54 @@ python scripts/mesurer.py --cmd "c/nreines" --langage C --cas bench/cas_mesures.
 python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_mesures.txt --sortie results/mesures.csv
 ```
 
+## Point de reprise (dernière mise à jour : 30/11/2026)
+
+Cette section permet de reprendre le travail dans une nouvelle session.
+
+### État actuel
+
+- Socle terminé : `naif` et `occupation` fonctionnent en C (`c/nreines.c`) et en
+  JavaScript (`javascript/nreines.js`).
+- `comparer.py` donne **29 cas identiques sur 29** (`tests/cas_tests.txt` : cas normaux,
+  cas limites N = 1, 2, 3 et entrées invalides).
+- Les deux fichiers ont la même structure : `verifier_arguments` / `verifierArguments`,
+  `afficher_resultat` / `afficherResultat`, puis `main` en 4 étapes
+  (vérifier, créer les tableaux, chronométrer l'algorithme, afficher).
+- Le dépôt est sur GitHub : `BelguesmiSakr/N-Queens-algo-comparative`.
+
+### Décisions déjà prises
+
+- Second langage : **JavaScript (Node)**.
+- Règle d'or du groupe : **le code le plus simple possible**, commentaires et rapport
+  **en français**.
+- Noms des algorithmes : `naif`, `occupation`, puis `minconflits` (approfondissement).
+- `N_MAX = 1000` : évite une récursion trop profonde (le programme ne doit jamais planter).
+- En JavaScript, N est lu avec une expression régulière (et pas `parseInt` seul), pour
+  accepter et refuser exactement les mêmes entrées que `strtoll` en C.
+- Sous Windows, `comparer.py` a besoin du chemin `c\nreines.exe`. Dans PowerShell, on lance
+  un programme du dossier courant avec `.\` devant.
+
+### Prochaines étapes
+
+1. **Étape 4 - Mesures** :
+   - `bench/cas_mesures_un.txt` : N = 8, 12, 16, 20, 24, 28, 32 (un placement) ;
+   - `bench/cas_mesures_tout.txt` : N = 4 à 14 (option `tout`) ;
+   - programmes vides `c/vide.c` et `javascript/vide.js` (mémoire de base de chaque langage) ;
+   - `mesurer.py` en C, puis en JS avec `--echauffement 3`, vers `results/` ;
+   - script de graphiques : temps en fonction de N, nœuds en fonction de N, C contre JS ;
+   - choisir l'environnement de mesure : WSL (recommandé, mémoire plus précise) ou Windows.
+2. **Étape 5 - Approfondissement** : `minconflits` avec un générateur de hasard écrit à la
+   main, identique en C et en JS (même graine donc même sortie), plus le programme
+   vérificateur. Mesurer N = 100, 1 000 et 10 000. Puis une optimisation
+   (masques de bits) avec le gain mesuré.
+3. **Étape 6** : rapport PDF (6 parties, en français), support d'oral, répétition.
+
+### Points d'attention
+
+- Les deux membres du groupe doivent faire des commits (l'historique est vérifié).
+- À l'oral, l'enseignant peut supprimer du code et demander de le réécrire : chacun doit
+  comprendre chaque ligne.
+
 ## Avancement
 
 - [x] Étape 1 : structure du dépôt, outils installés, exemple du kit testé
