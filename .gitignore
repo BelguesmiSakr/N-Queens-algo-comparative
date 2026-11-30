@@ -1,0 +1,18 @@
+# Programmes compilés
+c/nreines
+c/*.exe
+c/lanceur_memoire
+*.o
+
+# Node
+node_modules/
+
+# Fichiers d'origine fournis par l'enseignant (copiés dans c/, scripts/ et docs/enonce/)
+kit_projet_algorithmie/
+/00_Partie_commune.pdf
+/Sujet_D_N_reines.pdf
+
+# Fichiers temporaires
+__pycache__/
+.vscode/
+.idea/
