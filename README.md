@@ -14,15 +14,16 @@ javascript/   sources JavaScript (Node)
 data/         générateur de données
 tests/        liste des cas de test (cas_tests.txt)
 bench/        liste des cas de mesure
-scripts/      comparer.py et mesurer.py (fournis par le kit, non modifiés)
-results/      mesures (CSV) et graphiques
+scripts/      comparer.py et mesurer.py (fournis par le kit, non modifiés), graphiques.py
+results/      mesures (CSV), graphiques (PNG) et rapport.md (analyse des mesures)
 docs/         rapport d'analyse (PDF), support d'oral et énoncés
 ```
 
 ## Outils nécessaires
 
 - gcc (MinGW sous Windows, ou WSL / Linux / macOS)
-- Python 3 (pour les scripts de comparaison et de mesure)
+- Python 3 (pour les scripts de comparaison et de mesure), avec `pandas` et `matplotlib`
+  pour `scripts/graphiques.py` (`pip install pandas matplotlib`)
 - Node.js (version 18 ou plus)
 
 Sous Windows, la commande Python s'appelle `python` ; ailleurs, souvent `python3`.
@@ -193,8 +194,7 @@ Sous Windows, écrivez le chemin avec une barre oblique inverse et l'extension :
 ## Mesurer
 
 Cas mesurés : `bench/cas_mesures.txt` (un placement pour N = 8 à 32, tous les placements pour N = 4 à 14).
-Sous Windows, écrivez `--cmd "c
-reines.exe"` (la barre oblique simple n'est pas acceptée).
+Sous Windows, écrivez `--cmd "c\nreines.exe"` (la barre oblique simple n'est pas acceptée).
 
 ```
 python scripts/mesurer.py --cmd "c/nreines" --langage C --cas bench/cas_mesures.txt --sortie results/mesures.csv
@@ -221,11 +221,76 @@ graphiques générés par `python scripts/graphiques.py` : `results/temps_un_pla
 
 Explication simplifiée des mesures et des comparaisons : [results/rapport.md](results/rapport.md).
 
+## Point de reprise (dernière mise à jour : 02/12/2026)
+
+Cette section permet de reprendre le travail dans une nouvelle session.
+
+### État actuel
+
+- Socle terminé : `naif` et `occupation` fonctionnent en C (`c/nreines.c`) et en
+  JavaScript (`javascript/nreines.js`), avec la même structure : `verifier_arguments` /
+  `verifierArguments`, `afficher_resultat` / `afficherResultat`, puis `main` en 4 étapes.
+- `comparer.py` donne **29 cas identiques sur 29** (revérifié après la fusion du 02/12).
+- **Étape 4 faite** (commit `03c3c3a`) :
+  - `bench/cas_mesures.txt` : un placement N = 8 à 32 (pas de 4), `tout` N = 4 à 14 ;
+  - `results/mesures.csv` : 56 cas × 2 langages, médiane de 5, 3 échauffements pour Node ;
+  - `scripts/graphiques.py` → `temps_un_placement.png`, `temps_tout.png`, `memoire.png` ;
+  - `results/rapport.md` : explication des mesures et conclusions (exponentiel,
+    `occupation` 2 à 3 fois plus rapide, C ≈ 2 fois plus rapide, mémoire ~4 Mo / ~34 Mo).
+- Le dépôt est sur GitHub : `BelguesmiSakr/N-Queens-algo-comparative`.
+
+### Décisions déjà prises
+
+- Second langage : **JavaScript (Node)**.
+- Règle d'or du groupe : **le code le plus simple possible**, commentaires et rapport
+  **en français**.
+- Noms des algorithmes : `naif`, `occupation`, puis `minconflits` (approfondissement).
+- `N_MAX = 1000` : évite une récursion trop profonde (le programme ne doit jamais planter).
+- En JavaScript, N est lu avec une expression régulière (et pas `parseInt` seul), pour
+  accepter et refuser exactement les mêmes entrées que `strtoll` en C.
+- Sous Windows, `comparer.py` a besoin du chemin `c
+reines.exe`. Dans PowerShell, on lance
+  un programme du dossier courant avec `.\` devant.
+- Un seul fichier de cas de mesure (`bench/cas_mesures.txt`) plutôt que deux.
+
+### Reste à compléter pour l'étape 4
+
+- **Machine de mesure** : noter dans `results/rapport.md` le processeur, la RAM, le système
+  (Windows ou WSL) et les versions de gcc et Node. Sans cela les mesures ne sont pas
+  reproductibles.
+- **Mémoire de base** : programmes vides `c/vide.c` et `javascript/vide.js`, pour montrer
+  que les ~4 Mo / ~34 Mo viennent du langage et pas de l'algorithme (affirmé dans le
+  rapport, mais pas encore mesuré).
+- **Nœuds en fonction de N** : `mesures.csv` ne contient pas les NOEUDS. Les relever
+  (ils sont identiques pour `naif` et `occupation`, et en C et en JS) et tracer un graphique :
+  c'est la preuve que les deux approches parcourent le même arbre.
+- Facultatif : temps par nœud (temps / NOEUDS), qui montre directement le gain O(N) → O(1).
+
+### Prochaines étapes
+
+1. **Étape 5 - Approfondissement** :
+   - `minconflits` en C et en JS, avec un générateur de hasard écrit à la main, identique
+     dans les deux langages (même graine donc même sortie, pour que `comparer.py` passe) ;
+   - le programme **vérificateur** (relit un placement et dit s'il est valide) ;
+   - ajouter des cas `minconflits` dans `tests/cas_tests.txt` ;
+   - mesurer N = 100, 1 000 et 10 000 (attention : `N_MAX = 1000` limite aujourd'hui N ;
+     `minconflits` n'est pas récursif, il peut accepter plus) ;
+   - une optimisation (masques de bits sur `occupation`) avec le gain mesuré.
+2. **Étape 6** : rapport PDF (6 parties, en français) en reprenant `results/rapport.md`,
+   support d'oral, répétition.
+
+### Points d'attention
+
+- Les deux membres du groupe doivent faire des commits (l'historique est vérifié).
+- À l'oral, l'enseignant peut supprimer du code et demander de le réécrire : chacun doit
+  comprendre chaque ligne (y compris `scripts/graphiques.py`).
+- Lors d'une fusion (merge) du README, vérifier que cette section n'est pas perdue.
+
 ## Avancement
 
 - [x] Étape 1 : structure du dépôt, outils installés, exemple du kit testé
 - [x] Étape 2 : socle (naif, occupation) en C et en JavaScript
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
-- [x] Étape 4 : mesures et graphiques
+- [x] Étape 4 : mesures et graphiques (reste : machine de mesure, mémoire de base, nœuds)
 - [ ] Étape 5 : min-conflits, vérificateur, optimisation
 - [ ] Étape 6 : rapport et oral
