@@ -1,0 +1,3 @@
+# Mémoire de base : le programme vide ignore ses arguments.
+# Un seul cas suffit (l argument sert seulement a remplir la ligne).
+rien

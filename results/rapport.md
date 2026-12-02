@@ -33,8 +33,9 @@ Pour chaque cas :
   optimisé par Node ne se conserve donc pas d'un lancement à l'autre. Ces lancements
   supplémentaires servent surtout à stabiliser les caches du système.
 
-Outils : `scripts/mesurer.py` (mesure), `scripts/graphiques.py` (courbes).
-Données brutes : `results/mesures.csv`.
+Outils : `scripts/mesurer.py` (mesure), `scripts/noeuds.py` (nombre de nœuds),
+`scripts/graphiques.py` (courbes).
+Données brutes : `results/mesures.csv`, `results/noeuds_socle.csv`, `results/memoire_base.csv`.
 
 ## 3. Résultats
 
@@ -64,11 +65,95 @@ Graphique : `temps_un_placement.png`.
 
 Graphique : `temps_tout.png` (tous les N de 4 à 14 sont dans `mesures.csv`).
 
+### Nombre de nœuds
+
+Relevé par `scripts/noeuds.py` pour les 36 cas, en C et en JavaScript (données :
+`noeuds_socle.csv`, graphique : `noeuds_socle.png`). Le nombre de nœuds ne dépend pas de la
+machine : une seule exécution par cas suffit.
+
+**`naif` et `occupation` donnent exactement le même nombre de nœuds, en C comme en
+JavaScript, pour les 36 cas** (le script s'arrête avec une erreur sinon). `bits` donne lui
+aussi les mêmes nœuds (vérifié par `tests/verifier_etape5.py`).
+
+| N | Un placement | N | Tous les placements | Solutions |
+|---|---|---|---|---|
+| 8 | 113 | 8 | 2 056 | 92 |
+| 12 | 261 | 10 | 35 538 | 724 |
+| 16 | 10 052 | 11 | 166 925 | 2 680 |
+| 20 | 199 635 | 12 | 856 188 | 14 200 |
+| 24 | 411 608 | 13 | 4 674 889 | 73 712 |
+| 28 | 3 006 298 | 14 | 27 358 552 | 365 596 |
+| 32 | 87 491 425 | | | |
+
+- **Tous les placements** : la croissance est régulière et **exponentielle** : chaque N de
+  plus multiplie les nœuds par un facteur qui grandit lentement (× 4,1 de N = 8 à 9,
+  × 5,9 de N = 13 à 14). C'est presque une droite sur l'échelle logarithmique.
+- **Un placement** : la croissance est aussi exponentielle, mais **irrégulière**. On
+  s'arrête à la première solution : le nombre de nœuds dépend de sa position dans l'arbre.
+  N = 12 ne demande que 2,3 fois plus de nœuds que N = 8 (261 contre 113), alors que N = 32
+  en demande 29 fois plus que N = 28.
+- Les temps suivent exactement la même forme que les nœuds : la difficulté vient de la
+  taille de l'arbre, pas du langage ni de l'approche.
+
+### Temps par nœud : d'où vient le gain de `occupation` ?
+
+Même arbre, donc même nombre de nœuds : le gain vient forcément du **coût de chaque
+nœud**. Temps médian divisé par le nombre de nœuds, en nanosecondes (graphique :
+`temps_par_noeud.png`) :
+
+| Cas | C naif | C occupation | JS naif | JS occupation |
+|---|---|---|---|---|
+| 10 tout | 88 | 42 | 207 | 195 |
+| 12 tout | 100 | 46 | 168 | 89 |
+| 14 tout | 106 | 49 | 184 | 94 |
+| 24 (un placement) | 155 | 68 | 338 | 149 |
+| 28 (un placement) | 184 | 71 | 436 | 152 |
+| 32 (un placement) | 213 | 77 | 522 | 156 |
+
+- Pour `naif`, le coût d'un nœud **augmente avec N** (C : de 155 à 213 ns entre N = 24 et
+  32) : tester une case parcourt toutes les caméras déjà posées, donc O(N).
+- Pour `occupation`, il reste **presque stable** (C : de 68 à 77 ns) : 3 lectures par case,
+  donc O(1). Il augmente un peu car chaque nœud essaie quand même jusqu'à N colonnes.
+- L'écart entre les deux grandit donc avec N : × 2,3 pour N = 24, × 2,8 pour N = 32 en C.
+- En JavaScript, les petits N (8 à 10) coûtent plus cher par nœud : le programme s'arrête
+  avant que Node ait fini d'optimiser le code. Au-delà, les valeurs se stabilisent.
+
 ### Mémoire
 
 Environ **4 Mo en C** et **34 Mo en JavaScript**, quel que soit l'algorithme ou N.
-Les 34 Mo viennent surtout de Node lui-même, pas de notre code. Les tableaux de `occupation`
-sont minuscules (quelques milliers de cases au plus). Graphique : `memoire.png`.
+Les tableaux de `occupation` sont minuscules (quelques milliers de cases au plus).
+Graphique : `memoire.png` (un panneau par langage ; les courbes `naif` et `occupation`
+sont superposées).
+
+**Mémoire de base.** Pour savoir quelle part vient du langage, on a mesuré des programmes
+vides (`c/vide.c`, `javascript/vide.js`, qui ne font rien) et `nreines` **sur une même
+machine**, avec `mesurer.py` (données : `memoire_base.csv`, graphique : `memoire_base.png`).
+Cette machine est différente des deux autres campagnes (voir la fin de cette section) : on
+compare donc les valeurs entre elles, pas avec les tableaux précédents.
+
+| Programme | C (Mo) | JavaScript (Mo) |
+|---|---|---|
+| programme vide | 4,7 | 40,9 |
+| `naif 8` | 4,3 | 41,4 |
+| `occupation 8` | 4,3 | 41,2 |
+| `bits 8` | 4,3 | 41,2 |
+| `occupation 14 tout` | 4,3 | 42,0 |
+| `minconflits 1000` | 4,3 | 44,0 |
+| `minconflits 10000` | 4,3 | 46,3 |
+
+- En C, `nreines` utilise **autant de mémoire qu'un programme vide** : nos tableaux
+  (au plus quelques centaines de Ko pour N = 10 000) disparaissent dans les variations de
+  mesure (± 0,5 Mo ; le programme vide est même un peu au-dessus).
+- En JavaScript, **~41 Mo sont le coût de Node lui-même**. Notre code ajoute moins de
+  1 Mo pour le socle, et environ 5 Mo pour `minconflits 10000` (5 tableaux de N nombres,
+  plus le texte de la solution, environ 50 000 caractères).
+- Conclusion : la mémoire n'est pas un critère de choix entre les algorithmes ; elle dépend
+  du langage.
+
+Machine de la mesure de base (02/12/2026) : AMD Ryzen 5 3550H, 15,4 Gio de RAM,
+Windows 11 Home Insider Preview 10.0.26340, GCC 16.1.0 (MinGW-W64 UCRT), Node v22.19.0,
+Python 3.13.7. Seule la colonne mémoire est utilisée : les temps de cette campagne ont été
+pris pendant un autre calcul et ne sont pas exploités.
 
 ## 4. Ce qu'on en conclut
 
@@ -76,17 +161,35 @@ sont minuscules (quelques milliers de cases au plus). Graphique : `memoire.png`.
    presque en ligne droite : c'est une croissance **exponentielle**. Passer de N = 28 à
    N = 32 multiplie le temps par 30 environ. Pour le comptage, chaque N de plus multiplie le
    temps par 5 à 6.
-2. **`occupation` bat `naif`, de 2 à 3 fois** (en C comme en JavaScript), et l'écart reste à peu
-   près stable quand N grandit. Ce n'est pas parce qu'il explore moins de cas (le nombre de
-   nœuds est identique), mais parce que chaque test de case est plus rapide : 3 lectures au
-   lieu de parcourir toutes les caméras.
+2. **`occupation` bat `naif`, de 2 à 3 fois** (en C comme en JavaScript), et l'écart
+   **grandit un peu avec N** (C : × 2,3 pour N = 24, × 2,8 pour N = 32). Ce n'est pas parce
+   qu'il explore moins de cas (le nombre de nœuds est identique, section 3), mais parce que
+   **chaque nœud est traité plus vite** : 3 lectures au lieu de parcourir toutes les
+   caméras posées. C'est la réponse à la question du sujet « le gain vient-il d'un nombre
+   de nœuds plus faible, ou de nœuds traités plus vite ? ».
 3. **C est plus rapide que JavaScript**, environ 2 fois sur les grands N. JavaScript est
    beaucoup plus lent sur les petits cas (0,2 ms contre 0,01 ms pour N = 8), à cause du
    démarrage et de l'optimisation du code, mais ces durées sont sans importance pratique.
 4. **Choisir l'algorithme compte plus que le langage** : en JavaScript, `occupation` (13,7 s)
    est plus rapide que `naif` en C (18,6 s) pour N = 32.
 5. **La mémoire n'est pas un problème** : quelques Mo, pas de différence notable entre les
-   algorithmes.
+   algorithmes ; c'est le langage qui fixe la mémoire (programmes vides, section 3).
+6. **Jusqu'à quelle taille trouve-t-on un placement en moins d'une seconde ?** Le client
+   exige moins d'une seconde. Les N mesurés vont de 4 en 4 : le tableau donne le plus
+   grand N mesuré sous 1 s, et le premier N mesuré au-dessus.
+
+   | Approche | C | JavaScript |
+   |---|---|---|
+   | `naif` | N = 28 (553 ms) ; N = 32 : 18,6 s | N = 24 (139 ms) ; N = 28 : 1,3 s |
+   | `occupation` | N = 28 (214 ms) ; N = 32 : 6,7 s | N = 28 (458 ms) ; N = 32 : 13,7 s |
+   | `bits` (étape 5) | N = 28 (61 ms) ; N = 32 : 1,8 s | N = 28 (155 ms) ; N = 32 : 4,9 s |
+   | `minconflits` (étape 5) | N = 10 000 (226 ms) | N = 10 000 (561 ms) |
+
+   Avec le backtracking, aucun langage ne dépasse N = 28 : très loin des parkings de
+   1 000 × 1 000 du client. Seul `minconflits` respecte la contrainte sur toute la plage.
+   Attention : le temps du backtracking ne croît pas régulièrement avec N (il dépend de
+   la position de la première solution dans l'arbre) ; un N non mesuré entre 28 et 32
+   peut être plus rapide ou plus lent.
 
 ## 5. Limites et suite
 

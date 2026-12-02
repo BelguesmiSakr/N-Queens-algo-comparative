@@ -3,6 +3,7 @@ c/nreines
 c/*.exe
 c/lanceur_memoire
 c/verificateur
+c/vide
 *.o
 
 # Node

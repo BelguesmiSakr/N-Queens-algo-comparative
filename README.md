@@ -14,7 +14,7 @@ javascript/   sources JavaScript (Node)
 data/         générateur de données
 tests/        liste des cas de test (cas_tests.txt)
 bench/        liste des cas de mesure
-scripts/      comparer.py et mesurer.py (fournis par le kit, non modifiés), graphiques.py
+scripts/      comparer.py et mesurer.py (fournis par le kit, non modifiés), graphiques.py, noeuds.py
 results/      mesures (CSV), graphiques (PNG) et rapport.md (analyse des mesures)
 docs/         rapport d'analyse (PDF), support d'oral et énoncés
 ```
@@ -285,11 +285,26 @@ GCC 16.2.0 (MSYS2 UCRT64), Node v24.22.3 et Python 3.13.15.
 La machine d'origine de `results/mesures.csv` n'est pas documentée ; ces métadonnées
 ne s'appliquent pas aux mesures historiques.
 
+Compléments de l'étape 4 (nœuds et mémoire de base), depuis la racine, sous Windows :
+
+```
+python scripts/noeuds.py
+python scripts/mesurer.py --cmd "c\vide.exe" --langage C --cas bench/cas_vide.txt --sortie results/memoire_base.csv
+python scripts/mesurer.py --cmd "node javascript/vide.js" --langage JavaScript --echauffement 3 --cas bench/cas_vide.txt --sortie results/memoire_base.csv
+python scripts/mesurer.py --cmd "c\nreines.exe" --langage C --cas bench/cas_memoire.txt --sortie results/memoire_base.csv
+python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_memoire.txt --sortie results/memoire_base.csv
+python scripts/graphiques.py
+```
+
+`noeuds.py` prend environ 2 minutes (`naif 32` en JavaScript). Supprimez
+`results/memoire_base.csv` avant de refaire la mesure de mémoire (le script ajoute à la fin).
+
 ## Résultats (étape 4)
 
 Mesures dans `results/mesures.csv` (médiane de 5 exécutions, 3 échauffements pour Node),
 graphiques générés par `python scripts/graphiques.py` : `results/temps_un_placement.png`,
-`results/temps_tout.png`, `results/memoire.png`.
+`results/temps_tout.png`, `results/memoire.png`, `results/noeuds_socle.png`,
+`results/temps_par_noeud.png` et `results/memoire_base.png`.
 
 | Cas | C naif | C occupation | JS naif | JS occupation |
 |---|---|---|---|---|
@@ -348,24 +363,23 @@ Cette section permet de reprendre le travail dans une nouvelle session.
 - Un fichier de cas de mesure par campagne, partagé par C et JavaScript ; les mesures
   historiques du socle restent dans `results/mesures.csv`.
 
-### Reste à compléter pour l'étape 4
+### Compléments de l'étape 4 (faits le 02/12/2026)
 
-- **Machine de mesure du socle** : son origine reste à retrouver. La machine actuelle
-  est documentée pour l'étape 5 ; elle ne permet pas d'identifier celle des anciennes mesures.
-- **Mémoire de base** : programmes vides `c/vide.c` et `javascript/vide.js`, pour montrer
-  que les ~4 Mo / ~34 Mo viennent du langage et pas de l'algorithme (affirmé dans le
-  rapport, mais pas encore mesuré).
-- **Nœuds en fonction de N** : `mesures.csv` ne contient pas les NOEUDS. Les relever
-  (ils sont identiques pour `naif` et `occupation`, et en C et en JS) et tracer un graphique :
-  c'est la preuve que les deux approches parcourent le même arbre.
-- Facultatif : temps par nœud (temps / NOEUDS), qui montre directement le gain O(N) → O(1).
+- **Nœuds du socle** : `scripts/noeuds.py` → `results/noeuds_socle.csv` et
+  `noeuds_socle.png`. Identiques pour `naif` et `occupation`, en C et en JS, sur les 36 cas.
+- **Temps par nœud** : `temps_par_noeud.png` ; `naif` coûte plus cher par nœud quand N
+  grandit (O(N) par case), `occupation` reste presque stable (O(1) par case).
+- **Mémoire de base** : `c/vide.c` et `javascript/vide.js`, mesurés avec `nreines` sur une
+  même machine → `results/memoire_base.csv` et `memoire_base.png`. C : ~4,3 Mo dans tous les
+  cas, comme le programme vide ; JS : ~41 Mo pour Node seul, + 5 Mo au plus (minconflits 10000).
+- **Seuil d'une seconde** par approche et par langage : `results/rapport.md`, section 4.
+- Reste inconnu : la machine des mesures historiques (`results/mesures.csv`).
 
 ### Prochaines étapes
 
-1. **Compléments de l'étape 4** : mesurer la mémoire de base, relever et tracer les
-   nœuds du socle ; retrouver si possible les informations de l'ancienne machine.
-2. **Étape 6** : rapport PDF (6 parties, en français) en reprenant `results/rapport.md`
-   et les résultats de l'étape 5, support d'oral, répétition.
+1. **Étape 6** : rapport PDF (6 parties, en français) à partir de `results/rapport.md`
+   (toutes les questions du sujet y ont maintenant une réponse chiffrée), support d'oral,
+   répétition.
 
 ### Points d'attention
 
@@ -572,6 +586,6 @@ Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche
 - [x] Étape 1 : structure du dépôt, outils installés, exemple du kit testé
 - [x] Étape 2 : socle (naif, occupation) en C et en JavaScript
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
-- [x] Étape 4 : mesures et graphiques (reste : machine de mesure, mémoire de base, nœuds)
+- [x] Étape 4 : mesures et graphiques, nœuds, temps par nœud, mémoire de base
 - [x] Étape 5 : min-conflits, vérificateurs, mesures et bonus masques de bits
 - [ ] Étape 6 : rapport et oral

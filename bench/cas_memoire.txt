@@ -1,0 +1,7 @@
+# Mémoire de nreines sur la même machine que les programmes vides.
+naif 8
+occupation 8
+bits 8
+minconflits 1000
+minconflits 10000
+occupation 14 tout

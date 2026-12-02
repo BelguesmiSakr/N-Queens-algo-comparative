@@ -13,6 +13,9 @@ Produit dans results/ :
     deplacements_minconflits.png   déplacements selon N (C et JS identiques)
     temps_bits_un_placement.png   bits comparé à occupation (un placement)
     temps_bits_tout.png      bits comparé à occupation (tous les placements)
+    noeuds_socle.png         nœuds du socle selon N (naif = occupation, C = JS)
+    temps_par_noeud.png      temps moyen par nœud (même arbre : l'écart vient du test d'une case)
+    memoire_base.png         programme vide comparé à nreines (même machine)
 Les graphiques de l'étape 5 sont créés si leurs CSV sont présents.
 Les échelles de temps sont logarithmiques pour comparer les ordres de grandeur.
 """
@@ -76,6 +79,88 @@ def courbes(d, colonne, titre, ylabel, fichier, log=True, log_n=False):
     print("écrit", fichier)
 
 
+def memoire_par_langage(m):
+    """Pic de mémoire : un graphique par langage, car Node prend 8 fois plus que C.
+    naif et occupation donnent la même mémoire : naif est dessiné en marques creuses
+    plus grandes, pour qu'on voie les deux courbes superposées."""
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
+    for ax, langage in zip(axes, ["C", "JavaScript"]):
+        for algo, couleur, marque, taille in [("naif", "#d95f02", "o", 10),
+                                               ("occupation", "#1b9e77", "s", 5)]:
+            s = m[(m["langage"] == langage) & (m["algo"] == algo)].sort_values("n")
+            ax.plot(s["n"], s["memoire_pic_ko"] / 1024, color=couleur, marker=marque,
+                    markersize=taille, markerfacecolor="none" if algo == "naif" else couleur,
+                    label=algo)
+        ax.set_ylim(bottom=0)
+        ax.set_title(langage)
+        ax.set_xlabel("N (taille du parking)")
+        ax.set_ylabel("pic de mémoire (Mo)")
+        ax.grid(True, alpha=0.3)
+        ax.legend(loc="lower right")
+    fig.suptitle("Pic de mémoire (un placement)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(SORTIE, "memoire.png"), dpi=150)
+    plt.close(fig)
+    print("écrit memoire.png")
+
+
+def noeuds_socle(temps):
+    """Nœuds selon N, et temps moyen par nœud (results/noeuds_socle.csv)."""
+    chemin = os.path.join(SORTIE, "noeuds_socle.csv")
+    if not os.path.exists(chemin):
+        return
+    noeuds = pd.read_csv(chemin)
+    # Les nœuds sont identiques pour naif/occupation et C/JS : une ligne par (N, mode).
+    noeuds["tout"] = noeuds["mode"] == "tout"
+    uniques = noeuds.drop_duplicates(["N", "mode"]).sort_values("N")
+
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    for tout, titre, couleur in [(False, "un placement", "#1b9e77"),
+                                 (True, "tous les placements", "#7570b3")]:
+        s = uniques[uniques["tout"] == tout]
+        ax.plot(s["N"], s["noeuds"], color=couleur, marker="o", label=titre)
+    ax.set_yscale("log")
+    ax.set_xlabel("N (taille du parking)")
+    ax.set_ylabel("nœuds (échelle log)")
+    ax.set_title("Nœuds du socle (identiques pour naif et occupation, en C et en JS)")
+    ax.grid(True, which="both", alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(SORTIE, "noeuds_socle.png"), dpi=150)
+    plt.close(fig)
+    print("écrit noeuds_socle.png")
+
+    # Temps par nœud, en nanosecondes, mode "tout" (assez de nœuds pour être précis).
+    t = temps[temps["tout"] & (temps["n"] >= 8)].merge(
+        uniques[uniques["tout"]][["N", "noeuds"]], left_on="n", right_on="N")
+    t["ns_par_noeud"] = t["mediane_ms"] * 1e6 / t["noeuds"]
+    courbes(t, "ns_par_noeud", "Temps moyen par nœud (tous les placements)",
+            "temps par nœud (ns)", "temps_par_noeud.png", log=False)
+
+
+def memoire_base():
+    """Programme vide comparé à nreines, mesurés sur la même machine."""
+    chemin = os.path.join(SORTIE, "memoire_base.csv")
+    if not os.path.exists(chemin):
+        return
+    d = pd.read_csv(chemin)
+    d = d[(d["statut"] == "OK") & (d["mesure"] == "TEMPS_MS")]
+    d["nom"] = d["cas"].replace({"rien": "programme vide"})
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
+    for ax, langage, couleur in zip(axes, ["C", "JavaScript"], ["#1b9e77", "#d95f02"]):
+        s = d[d["langage"] == langage]
+        ax.barh(s["nom"], s["memoire_pic_ko"] / 1024, color=couleur)
+        ax.invert_yaxis()
+        ax.set_title(langage)
+        ax.set_xlabel("pic de mémoire (Mo)")
+        ax.grid(True, axis="x", alpha=0.3)
+    fig.suptitle("Mémoire de base : programme vide et nreines (même machine)")
+    fig.tight_layout()
+    fig.savefig(os.path.join(SORTIE, "memoire_base.png"), dpi=150)
+    plt.close(fig)
+    print("écrit memoire_base.png")
+
+
 def main():
     d = charger()
     # Une ligne par (cas, mesure) : on garde le temps de l'algorithme seul.
@@ -85,8 +170,9 @@ def main():
     courbes(temps[temps["tout"]], "mediane_ms", "Compter tous les placements",
             "temps médian (ms, échelle log)", "temps_tout.png")
     m = d[(d["mesure"] == "TEMPS_MS") & (~d["tout"]) & d["memoire_pic_ko"].notna()]
-    courbes(m, "memoire_pic_ko", "Pic de mémoire (un placement)",
-            "mémoire (Ko)", "memoire.png", log=False)
+    memoire_par_langage(m)
+    noeuds_socle(temps)
+    memoire_base()
 
     # Pour comparer sur la même machine, on privilégie les nouvelles mesures.
     chemin_occupation = os.path.join(SORTIE, "mesures_occupation_etape5.csv")
@@ -112,6 +198,8 @@ def main():
         fig, ax = plt.subplots(figsize=(7, 4.5))
         ax.plot(noeuds["N"], noeuds["noeuds"], color="#7570b3", marker="o",
                 label="C et JavaScript (graine 42)")
+        # Repère : une droite "déplacements = N" pour lire l'ordre de grandeur.
+        ax.plot(noeuds["N"], noeuds["N"], color="gray", linestyle=":", label="déplacements = N")
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlabel("N (taille du parking, échelle log)")
