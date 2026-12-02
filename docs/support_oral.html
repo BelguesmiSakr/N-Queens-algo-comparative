@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Support d'oral - Placement de caméras (N reines)</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #1a1a1a; }
+  .slide { width: 13.333in; height: 7.5in; padding: 0.55in 0.8in 0.5in 0.8in; page-break-after: always; break-after: page; position: relative; overflow: hidden; background: #fff; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  h1 { font-size: 34pt; margin: 0 0 0.2in 0; color: #14375e; line-height: 1.1; }
+  h2 { font-size: 27pt; margin: 0 0 0.22in 0; color: #14375e; border-bottom: 3px solid #14375e; padding-bottom: 0.06in; }
+  p, li { font-size: 17pt; line-height: 1.35; margin: 0.06in 0; }
+  ul { margin: 0.05in 0; padding-left: 0.3in; }
+  code { font-family: Consolas, "Courier New", monospace; background: #eef1f4; padding: 0 4px; font-size: 0.92em; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 14pt; background: #f1f3f5; padding: 0.12in 0.2in; border-left: 5px solid #14375e; margin: 0.1in 0; line-height: 1.35; }
+  table { border-collapse: collapse; font-size: 15pt; margin: 0.1in 0; }
+  th, td { border: 1px solid #b9c3cf; padding: 0.05in 0.14in; text-align: left; }
+  th { background: #e8eef5; }
+  td.n { text-align: right; }
+  .cols { display: flex; gap: 0.35in; align-items: flex-start; }
+  .cols > div { flex: 1; }
+  img { max-width: 100%; }
+  .petit { font-size: 12pt; color: #555; }
+  .num { position: absolute; right: 0.5in; bottom: 0.3in; font-size: 12pt; color: #888; }
+  .titre { background: #14375e; color: #fff; display: flex; flex-direction: column; justify-content: center; }
+  .titre h1 { color: #fff; font-size: 42pt; }
+  .titre p { color: #dbe6f3; font-size: 20pt; }
+  .reco { border: 3px solid #14375e; background: #eef3f9; padding: 0.2in 0.3in; font-size: 21pt; font-weight: 600; line-height: 1.35; margin-top: 0.25in; }
+  .gros { font-size: 40pt; font-weight: 700; color: #14375e; }
+</style>
+</head>
+<body>
+
+<div class="slide titre">
+  <h1>Placer des caméras sur un parking</h1>
+  <p>Problème des N reines : quatre approches, en C et en JavaScript<br>Projet final d'algorithmie comparative – sujet D – client : Sécuriplace</p>
+  <p class="petit" style="color:#b8c9de">Groupe : [noms des membres à compléter]</p>
+</div>
+
+<div class="slide">
+  <h2>1. Le problème du client</h2>
+  <ul>
+    <li>Un parking de <b>N × N</b> places, exactement <b>N caméras</b> ;</li>
+    <li>deux caméras ne partagent ni ligne, ni colonne, ni diagonale ;</li>
+    <li>parkings de <b>8 × 8 à 1 000 × 1 000</b> ;</li>
+    <li>un placement en <b>moins d'une seconde</b> ;</li>
+    <li>jusqu'à 14 × 14 : le <b>nombre total</b> de placements.</li>
+  </ul>
+  <p>Une solution = un tableau : <code>colonne_de[ligne]</code> → N = 8 : <code>0 4 7 5 2 6 1 3</code>.</p>
+  <p><b>Question :</b> quelle approche pour quelle taille de parking ?</p>
+  <div class="num">2</div>
+</div>
+
+<div class="slide">
+  <h2>2. Le backtracking, ligne par ligne</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Une caméra par ligne → on ne choisit que la <b>colonne</b> ;</li>
+        <li>on essaie les colonnes 0, 1, 2… ;</li>
+        <li>case libre → on pose et on <b>descend</b> ;</li>
+        <li>impasse → on <b>remonte</b> et on déplace la caméra précédente ;</li>
+        <li>ligne N atteinte → <b>solution</b>.</li>
+      </ul>
+      <p>Un <b>nœud</b> = une caméra posée.</p>
+    </div>
+    <div>
+<pre>N = 4
+(0,0)
+  (1,2)  ligne 2 : tout attaqué
+  (1,3)
+    (2,1) ligne 3 : tout attaqué
+(0,1)
+  (1,3)
+    (2,0)
+      (3,2) → SOLUTION 1 3 0 2
+8 nœuds</pre>
+    </div>
+  </div>
+  <div class="num">3</div>
+</div>
+
+<div class="slide">
+  <h2>3. Deux façons de tester « la case est-elle attaquée ? »</h2>
+  <div class="cols">
+    <div>
+      <p><b><code>naif</code></b> – parcourt les caméras déjà posées</p>
+<pre>pour l de 0 à ligne-1
+  c = colonne_de[l]
+  si c == colonne
+   ou |c - colonne| == ligne - l
+     → attaquée</pre>
+      <p>Coût par case : <b>O(N)</b></p>
+    </div>
+    <div>
+      <p><b><code>occupation</code></b> – 3 tableaux de booléens</p>
+<pre>d1 = ligne + colonne
+d2 = ligne - colonne + N - 1
+libre si
+  !colonne_occupee[colonne]
+  !diag1_occupee[d1]
+  !diag2_occupee[d2]</pre>
+      <p>Coût par case : <b>O(1)</b> (et on démarque au retour arrière)</p>
+    </div>
+  </div>
+  <p><b>Même arbre, même nombre de nœuds</b> : seul le coût d'un nœud change.</p>
+  <div class="num">4</div>
+</div>
+
+<div class="slide">
+  <h2>4. Protocole de mesure</h2>
+  <ul>
+    <li><b>Cas :</b> un placement N = 8…32 (pas de 4) ; tous les placements N = 4…14 ; min-conflits jusqu'à N = 10 000 ;</li>
+    <li><b>Temps :</b> l'algorithme seul (<code>TEMPS_MS</code>), médiane de 5 exécutions, 3 échauffements pour Node ;</li>
+    <li><b>C :</b> <code>gcc -O2</code> ; <b>mémoire :</b> pic du processus ; programme vide mesuré ;</li>
+    <li><b>Graine fixe</b> (xorshift32, 42) : résultats identiques en C et en JS ; <b>57 cas identiques sur 57</b> (<code>comparer.py</code>).</li>
+  </ul>
+  <p><b>Limites :</b> machines différentes selon les campagnes (on ne compare que des mesures d'une même campagne) ; temps d'un placement irrégulier en N ; Windows seulement.</p>
+  <div class="num">5</div>
+</div>
+
+<div class="slide">
+  <h2>5. Le gain d'<code>occupation</code> vient-il de moins de nœuds ?</h2>
+  <div class="cols">
+    <div>
+      <p class="gros">Non.</p>
+      <ul>
+        <li>Nœuds <b>identiques</b> (36 cas, C et JS) ;</li>
+        <li>exponentiels : N = 14 → 27 358 552 nœuds ; N = 32 → 87 491 425 ;</li>
+        <li>coût par nœud, C : <code>naif</code> 155 → 213 ns (N = 24 → 32), <code>occupation</code> 68 → 77 ns.</li>
+      </ul>
+      <p>→ gain <b>× 2,3 à × 2,8</b>, qui <b>grandit avec N</b> (O(N) contre O(1)).</p>
+    </div>
+    <div><img src="../results/temps_par_noeud.png" alt="Temps par nœud"></div>
+  </div>
+  <div class="num">6</div>
+</div>
+
+<div class="slide">
+  <h2>6. Jusqu'où tient le backtracking en moins d'une seconde ?</h2>
+  <div class="cols">
+    <div><img src="../results/temps_un_placement.png" alt="Temps un placement"></div>
+    <div>
+      <table>
+        <tr><th>Plus grand N mesuré &lt; 1 s</th><th>C</th><th>JS</th></tr>
+        <tr><td><code>naif</code></td><td class="n">28</td><td class="n">24</td></tr>
+        <tr><td><code>occupation</code></td><td class="n">28</td><td class="n">28</td></tr>
+        <tr><td><code>bits</code></td><td class="n">28</td><td class="n">28</td></tr>
+      </table>
+      <p>N = 32 : <code>naif</code> 18,6 s, <code>occupation</code> 6,7 s, <code>bits</code> 1,8 s (C).</p>
+      <p>Très loin de <b>1 000 × 1 000</b>.</p>
+    </div>
+  </div>
+  <div class="num">7</div>
+</div>
+
+<div class="slide">
+  <h2>7. Min-conflits : une recherche locale</h2>
+  <ul>
+    <li>Placement aléatoire, puis on déplace une caméra <b>en conflit</b> vers la colonne qui crée le <b>moins de conflits</b> (3 compteurs) ;</li>
+    <li>plafond : 100 essais de 10 × N déplacements ; O(N) par déplacement.</li>
+  </ul>
+  <table>
+    <tr><th class="n">N</th><th class="n">32</th><th class="n">100</th><th class="n">1 000</th><th class="n">10 000</th></tr>
+    <tr><td>Déplacements</td><td class="n">59</td><td class="n">97</td><td class="n">711</td><td class="n">6 232</td></tr>
+    <tr><td>C (ms)</td><td class="n">0,013</td><td class="n">0,042</td><td class="n">1,84</td><td class="n">226</td></tr>
+    <tr><td>JavaScript (ms)</td><td class="n">0,506</td><td class="n">1,86</td><td class="n">11,2</td><td class="n">561</td></tr>
+  </table>
+  <ul>
+    <li><b>Toujours un placement ?</b> Sur tous les cas testés oui, mais sans garantie : « aucune solution » = essais épuisés ;</li>
+    <li><b>Compter ?</b> Impossible : pas d'exploration complète de l'arbre. Vérificateur en C et JS.</li>
+  </ul>
+  <div class="num">8</div>
+</div>
+
+<div class="slide">
+  <h2>8. L'optimisation : des masques de bits</h2>
+  <p>On remplace les 3 tableaux par <b>3 entiers de 32 bits</b> : même arbre, test d'une case en quelques opérations <code>ET</code> et décalages. Limite : N ≤ 32.</p>
+  <table>
+    <tr><th>Cas</th><th class="n">C occupation</th><th class="n">C bits</th><th class="n">Gain C</th><th class="n">Gain JS</th></tr>
+    <tr><td>32, un placement</td><td class="n">6 784 ms</td><td class="n">1 791 ms</td><td class="n">× 3,8</td><td class="n">× 2,6</td></tr>
+    <tr><td>14, tous les placements</td><td class="n">1 467 ms</td><td class="n">459 ms</td><td class="n">× 3,2</td><td class="n">× 2,7</td></tr>
+  </table>
+  <p>Mêmes solutions, mêmes nœuds. Toujours exponentiel : le seuil recule, il ne disparaît pas.</p>
+  <p>Après optimisation : <b>57/57</b> cas identiques ; <b>234</b> exécutions de la suite de tests réussies.</p>
+  <div class="num">9</div>
+</div>
+
+<div class="slide">
+  <h2>9. Comparaison</h2>
+  <table style="font-size:14pt">
+    <tr><th></th><th><code>naif</code></th><th><code>occupation</code></th><th><code>bits</code></th><th><code>minconflits</code></th></tr>
+    <tr><td><b>Vitesse</b></td><td>−</td><td>+</td><td>++</td><td>+++</td></tr>
+    <tr><td><b>Mémoire</b></td><td colspan="4">O(N) pour tous ; C ≈ 4 Mo, Node ≈ 41 Mo (c'est le langage qui compte)</td></tr>
+    <tr><td><b>Robustesse</b></td><td>exact</td><td>exact</td><td>exact, N ≤ 32</td><td>peut échouer, ne compte pas</td></tr>
+    <tr><td><b>Lisibilité</b></td><td>++</td><td>++</td><td>−</td><td>+</td></tr>
+    <tr><td><b>Maintenabilité</b></td><td>++</td><td>++</td><td>−</td><td>+</td></tr>
+    <tr><td><b>Sobriété</b></td><td>−</td><td>+</td><td>++</td><td>+++</td></tr>
+  </table>
+  <p>Le choix de l'<b>algorithme</b> pèse plus que le langage : <code>occupation</code> en JS (13,7 s) bat <code>naif</code> en C (18,6 s) à N = 32.</p>
+  <div class="num">10</div>
+</div>
+
+<div class="slide">
+  <h2>10. Recommandation</h2>
+  <table>
+    <tr><th>Besoin</th><th>Approche</th></tr>
+    <tr><td>Compter, jusqu'à 14 × 14</td><td><code>bits</code> en C (sinon <code>occupation</code>)</td></tr>
+    <tr><td>Un placement, N ≤ 28</td><td><code>bits</code> / <code>occupation</code> (ou <code>minconflits</code>)</td></tr>
+    <tr><td>Un placement, N jusqu'à 1 000 et plus</td><td><code>minconflits</code> + vérificateur</td></tr>
+    <tr><td>Prouver qu'il n'y a pas de solution</td><td>backtracking</td></tr>
+  </table>
+  <div class="reco">Pour Sécuriplace : placer les caméras avec <b>min-conflits</b> sur les parkings de 8 à 1 000 places de côté, en contrôlant chaque placement avec le vérificateur, et garder le <b>backtracking par masques de bits</b> pour compter les placements jusqu'à 14 × 14.</div>
+  <div class="num">11</div>
+</div>
+
+</body>
+</html>

@@ -16,7 +16,7 @@ tests/        liste des cas de test (cas_tests.txt)
 bench/        liste des cas de mesure
 scripts/      comparer.py et mesurer.py (fournis par le kit, non modifiés), graphiques.py, noeuds.py
 results/      mesures (CSV), graphiques (PNG) et rapport.md (analyse des mesures)
-docs/         rapport d'analyse (PDF), support d'oral et énoncés
+docs/         rapport d'analyse (PDF), support d'oral (PDF), notes d'oral et énoncés
 ```
 
 ## Outils nécessaires
@@ -377,9 +377,8 @@ Cette section permet de reprendre le travail dans une nouvelle session.
 
 ### Prochaines étapes
 
-1. **Étape 6** : rapport PDF (6 parties, en français) à partir de `results/rapport.md`
-   (toutes les questions du sujet y ont maintenant une réponse chiffrée), support d'oral,
-   répétition.
+1. **Étape 6** : rapport et support d'oral rédigés (`docs/`). Reste : noms des membres, répétition
+   chronométrée de l'oral, dépôt de la version finale.
 
 ### Points d'attention
 
@@ -588,4 +587,20 @@ Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
 - [x] Étape 4 : mesures et graphiques, nœuds, temps par nœud, mémoire de base
 - [x] Étape 5 : min-conflits, vérificateurs, mesures et bonus masques de bits
-- [ ] Étape 6 : rapport et oral
+- [x] Étape 6 (rédaction) : rapport d'analyse `docs/rapport_analyse.pdf` (5 pages, plan en 6 parties),
+  support d'oral `docs/support_oral.pdf` et `docs/notes_oral.md`
+  - [ ] à faire par le groupe : compléter les noms des membres, répéter l'oral en se chronométrant,
+    déposer la version finale à l'heure demandée
+
+### Régénérer les PDF de l'étape 6
+
+Les PDF sont produits à partir de `docs/rapport_analyse.html` et `docs/support_oral.html`
+(les graphiques viennent de `results/`). Depuis `docs/`, avec Edge (Windows) :
+
+```
+msedge --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=rapport_analyse.pdf rapport_analyse.html
+msedge --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=support_oral.pdf support_oral.html
+```
+
+Chrome fonctionne aussi (`chrome --headless ...`). Si l'un des fichiers est modifié, régénérer le PDF
+et vérifier que le rapport reste entre 5 et 6 pages.
