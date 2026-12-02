@@ -133,12 +133,12 @@ static void placer_occupation(int ligne)
 /* Programme principal                                                 */
 /* ------------------------------------------------------------------ */
 
-int main(int argc, char *argv[])
+/* Vérifie les arguments et arrête le programme avec une erreur s'ils sont
+   invalides. Sinon, renvoie N (un entier). */
+static int verifier_arguments(int argc, char *argv[])
 {
     long long valeur;
-    double debut, duree;
 
-    /* 1. Lecture et vérification des arguments */
     if (argc != 3 && argc != 4) {
         erreur("utilisation : %s <algorithme> <N> [tout]", argv[0]);
     }
@@ -148,17 +148,39 @@ int main(int argc, char *argv[])
     if (!texte_vers_entier(argv[2], &valeur)) {
         erreur("N doit etre un entier : %s", argv[2]);
     }
-    if (valeur < 1) {
-        erreur("N doit etre superieur ou egal a 1");
-    }
-    if (valeur > N_MAX) {
-        erreur("N doit etre inferieur ou egal a %d", N_MAX);
+    if (valeur < 1 || valeur > N_MAX) {
+        erreur("N doit etre compris entre 1 et %d", N_MAX);
     }
     if (argc == 4 && strcmp(argv[3], "tout") != 0) {
         erreur("option inconnue : %s (seule l'option tout existe)", argv[3]);
     }
+    return (int)valeur;
+}
 
-    n = (int)valeur;
+/* Affiche le résultat sur stdout, comme la version JavaScript. */
+static void afficher_resultat(void)
+{
+    if (mode_tout) {
+        printf("SOLUTIONS %lld\n", nombre_solutions);
+    } else if (trouve) {
+        printf("SOLUTION");
+        for (int ligne = 0; ligne < n; ligne++) {
+            printf(" %d", colonne_de[ligne]);
+        }
+        printf("\n");
+    } else {
+        printf("AUCUNE_SOLUTION\n");
+    }
+    printf("NOEUDS %lld\n", noeuds);
+}
+
+/* argv[0] = programme, argv[1] = algorithme, argv[2] = N, argv[3] = option */
+int main(int argc, char *argv[])
+{
+    double debut, duree;
+
+    /* 1. Vérification des arguments */
+    n = verifier_arguments(argc, argv);
     mode_tout = (argc == 4);
 
     /* 2. Réservation des tableaux (avant le chronomètre) */
@@ -176,19 +198,8 @@ int main(int argc, char *argv[])
     }
     duree = chrono_ms() - debut;
 
-    /* 4. Affichage du résultat sur stdout, du temps sur stderr */
-    if (mode_tout) {
-        printf("SOLUTIONS %lld\n", nombre_solutions);
-    } else if (trouve) {
-        printf("SOLUTION");
-        for (int ligne = 0; ligne < n; ligne++) {
-            printf(" %d", colonne_de[ligne]);
-        }
-        printf("\n");
-    } else {
-        printf("AUCUNE_SOLUTION\n");
-    }
-    printf("NOEUDS %lld\n", noeuds);
+    /* 4. Résultat sur stdout, temps sur stderr */
+    afficher_resultat();
     afficher_temps("TEMPS_MS", duree);
 
     free(colonne_de);

@@ -130,34 +130,48 @@ function placerOccupation(ligne) {
 // Programme principal
 // ------------------------------------------------------------------
 
-function main() {
-    // process.argv[0] = node, [1] = nreines.js, [2] = algorithme, [3] = N, [4] = option
-    const args = process.argv.slice(2);
-
-    // 1. Lecture et vérification des arguments
-    if (args.length !== 2 && args.length !== 3) {
+// Vérifie les arguments [algorithme, N, option] et arrête le programme
+// avec une erreur s'ils sont invalides. Sinon, renvoie N (un entier).
+function verifierArguments(algorithme, texteN, option, nombreArguments) {
+    if (nombreArguments !== 2 && nombreArguments !== 3) {
         erreur("utilisation : nreines.js <algorithme> <N> [tout]");
     }
-    const algorithme = args[0];
     if (algorithme !== "naif" && algorithme !== "occupation") {
         erreur("algorithme inconnu : " + algorithme);
     }
-    const valeur = texteVersEntier(args[1]);
+    const valeur = texteVersEntier(texteN);
     if (valeur === null) {
-        erreur("N doit etre un entier : " + args[1]);
+        erreur("N doit etre un entier : " + texteN);
     }
-    if (valeur < 1) {
-        erreur("N doit etre superieur ou egal a 1");
+    if (valeur < 1 || valeur > N_MAX) {
+        erreur("N doit etre compris entre 1 et " + N_MAX);
     }
-    if (valeur > N_MAX) {
-        erreur("N doit etre inferieur ou egal a " + N_MAX);
+    if (option !== undefined && option !== "tout") {
+        erreur("option inconnue : " + option + " (seule l'option tout existe)");
     }
-    if (args.length === 3 && args[2] !== "tout") {
-        erreur("option inconnue : " + args[2] + " (seule l'option tout existe)");
-    }
+    return valeur;
+}
 
-    n = valeur;
-    modeTout = (args.length === 3);
+// Affiche le résultat sur stdout, comme la version C.
+function afficherResultat() {
+    if (modeTout) {
+        console.log("SOLUTIONS " + nombreSolutions);
+    } else if (trouve) {
+        console.log("SOLUTION " + colonneDe.join(" "));
+    } else {
+        console.log("AUCUNE_SOLUTION");
+    }
+    console.log("NOEUDS " + noeuds);
+}
+
+// args = liste des arguments, par exemple ["naif", "8"] ou ["naif", "8", "tout"]
+function main(args) {
+    const algorithme = args[0];
+    const option = args[2];            // undefined si l'option est absente
+
+    // 1. Vérification des arguments
+    n = verifierArguments(algorithme, args[1], option, args.length);
+    modeTout = (option === "tout");
 
     // 2. Création des tableaux (avant le chronomètre)
     colonneDe = new Array(n).fill(0);
@@ -174,16 +188,11 @@ function main() {
     }
     const duree = performance.now() - debut;
 
-    // 4. Affichage du résultat sur stdout, du temps sur stderr
-    if (modeTout) {
-        console.log("SOLUTIONS " + nombreSolutions);
-    } else if (trouve) {
-        console.log("SOLUTION " + colonneDe.join(" "));
-    } else {
-        console.log("AUCUNE_SOLUTION");
-    }
-    console.log("NOEUDS " + noeuds);
+    // 4. Résultat sur stdout, temps sur stderr
+    afficherResultat();
     console.error("TEMPS_MS " + duree.toFixed(3));
 }
 
-main();
+// process.argv = ["node", "nreines.js", algorithme, N, option]
+// On enlève les deux premiers et on donne le reste à main.
+main(process.argv.slice(2));
