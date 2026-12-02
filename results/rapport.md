@@ -4,7 +4,8 @@ Ce document explique simplement ce qu'on a mesuré, comment, et ce qu'on en conc
 
 ## 1. Ce qu'on compare
 
-Deux algorithmes, chacun écrit en **C** et en **JavaScript (Node)**, soit 4 programmes :
+Le socle compare deux algorithmes, chacun écrit en **C** et en **JavaScript (Node)**.
+L'approfondissement (`minconflits` et le bonus `bits`) est présenté en section 6.
 
 | Algorithme | Idée | Coût pour tester une case |
 |---|---|---|
@@ -28,7 +29,9 @@ Pour chaque cas :
 - **Mémoire** : pic de mémoire du programme.
 - **Répétitions** : 5 exécutions, on garde la **médiane** (la valeur du milieu, moins sensible
   aux accidents qu'une moyenne). Pour JavaScript, 3 exécutions d'échauffement non mesurées
-  précèdent, car Node optimise le code au fur et à mesure.
+  précèdent. Le script démarre un nouveau processus Node à chaque exécution : le code
+  optimisé par Node ne se conserve donc pas d'un lancement à l'autre. Ces lancements
+  supplémentaires servent surtout à stabiliser les caches du système.
 
 Outils : `scripts/mesurer.py` (mesure), `scripts/graphiques.py` (courbes).
 Données brutes : `results/mesures.csv`.
@@ -89,7 +92,156 @@ sont minuscules (quelques milliers de cases au plus). Graphique : `memoire.png`.
 
 - Les algorithmes `naif` et `occupation` restent exponentiels : au-delà de N ≈ 35 pour un seul
   placement, ils deviennent trop lents. Le client a des parkings jusqu'à 1000 × 1000.
-- C'est le but de l'étape 5 : la méthode **min-conflits** (recherche locale), qui ne parcourt
-  pas tout l'arbre de recherche et devrait gérer N = 1000 et plus.
+- La méthode **min-conflits** (recherche locale) ne parcourt pas tout l'arbre et résout les
+  cas N = 1000 et N = 10 000 testés en section 6.
 - Les temps dépendent de la machine et des autres programmes ouverts. Seuls les **rapports**
   entre les valeurs (2 à 3 fois plus rapide, etc.) sont à retenir, pas les valeurs absolues.
+
+## 6. Approfondissement
+
+### Machine et protocole (02/12/2026)
+
+Les nouvelles mesures utilisent un AMD Ryzen 5 4600H, 7,37 Gio de RAM visibles
+(7 916 032 000 octets), Windows 11 Home 10.0.21996, GCC 16.2.0 (MSYS2 UCRT64),
+Node v24.22.3 et Python 3.13.15. Ces informations concernent cette campagne ; la
+machine des mesures historiques des sections précédentes reste à retrouver.
+
+Les commandes reproductibles figurent dans le [README](../README.md#mesurer).
+Les mesures ont été exécutées successivement, avec le script du kit inchangé :
+5 répétitions par cas et 3 lancements préalables supplémentaires pour Node.
+Chaque lancement Node crée un nouveau processus : il ne conserve pas le code
+optimisé du lancement précédent. Les tableaux sont créés avant le chronomètre ;
+les temps ci-dessous viennent de `TEMPS_MS`, sans démarrage ni affichage.
+
+Les données comprennent 92 couples langage/cas, tous de statut `OK` :
+
+- [mesures_minconflits.csv](mesures_minconflits.csv) : 10 tailles dans chaque langage ;
+- [mesures_bits.csv](mesures_bits.csv) : 18 cas dans chaque langage ;
+- [mesures_occupation_etape5.csv](mesures_occupation_etape5.csv) : les mêmes 18 cas,
+  remesurés pour comparer les approches sur cette machine.
+
+Les mesures historiques de `mesures.csv` ont été conservées. Les comparaisons de
+cette section utilisent uniquement les nouvelles mesures. Les temps minuscules,
+arrondis à zéro dans le CSV, sont omis sur les graphiques logarithmiques ; on ne
+calcule pas de gain à partir d'un temps nul.
+
+### Min-conflits : principe et déplacements
+
+On place une caméra par ligne, au hasard. Trois tableaux d'entiers comptent les
+caméras de chaque colonne et diagonale. À chaque déplacement, on choisit une ligne
+en conflit, on retire sa caméra des compteurs, puis on la place dans une colonne
+qui minimise les conflits. En cas d'égalité, on choisit au hasard parmi les colonnes
+minimales. Les listes sont construites par ordre croissant.
+
+Le générateur `xorshift32`, initialisé une seule fois à 42, produit la même suite
+en C et en JavaScript. Après 10 × N déplacements sans résultat, on recommence avec
+un nouveau placement, au maximum 100 fois, en poursuivant la suite aléatoire.
+Chaque étape compte, même si la caméra reste sur place ; `NOEUDS` cumule les
+**déplacements**, y compris ceux des essais précédents.
+
+Les compteurs donnent les conflits d'une case en trois lectures. Construire la
+liste des lignes en conflit et examiner les N colonnes coûte O(N) par déplacement,
+avec une mémoire O(N). Le plafond fixé à 100 essais de 10 × N déplacements donne
+une borne O(N²) pour l'exécution complète, sans garantir de trouver une solution.
+
+| N | Déplacements (C = JS) | C (ms) | JavaScript (ms) |
+|---|---|---|---|
+| 8 | 94 | 0,010 | 0,383 |
+| 12 | 19 | 0,005 | 0,212 |
+| 16 | 426 | 0,044 | 1,337 |
+| 20 | 25 | 0,007 | 0,284 |
+| 24 | 76 | 0,014 | 0,489 |
+| 28 | 41 | 0,011 | 0,387 |
+| 32 | 59 | 0,013 | 0,506 |
+| 100 | 97 | 0,042 | 1,862 |
+| 1000 | 711 | 1,840 | 11,236 |
+| 10000 | 6232 | 226,446 | 561,266 |
+
+Les déplacements sont aussi disponibles dans
+[noeuds_minconflits.csv](noeuds_minconflits.csv). N = 8 demande deux essais et
+N = 16 trois essais ; la difficulté n'augmente donc pas régulièrement à chaque N.
+Pour N = 1, on obtient `SOLUTION 0`, sans déplacement. Pour N = 2 et N = 3,
+les 100 essais échouent, avec respectivement 2 000 et 3 000 déplacements.
+Toutes les valeurs de référence du tableau 5.4 sont retrouvées.
+
+Graphiques : [temps comparés à occupation](temps_minconflits.png) et
+[déplacements selon N](deplacements_minconflits.png).
+
+Pour N = 10 000, les deux langages trouvent un placement en moins d'une seconde
+sur cette machine. Pour N = 32, min-conflits demande environ 0,013 ms en C et
+0,506 ms en JavaScript, contre environ 6,8 s et 12,6 s pour `occupation`.
+Sur de très petits cas, les coûts de préparation et les essais peuvent rendre
+min-conflits plus lent : en JavaScript pour N = 8, environ 0,38 ms contre 0,17 ms
+pour `occupation`. Les durées et les nœuds ne sont pas proportionnels entre ces
+approches : une pose en backtracking et un déplacement de recherche locale sont
+des opérations différentes.
+
+### Trouve-t-il toujours un placement ? Peut-il tous les compter ?
+
+N = 2 et N = 3 n'ont aucune solution. Tous les autres N essayés ici sont résolus,
+parfois après plusieurs essais. Cependant, une recherche locale avec un nombre
+limité d'essais peut échouer pour un N qui possède des solutions. Pour N >= 4,
+`AUCUNE_SOLUTION` indique donc l'épuisement des essais, et ne constitue pas une
+preuve d'impossibilité ; le vérificateur refuse cette réponse.
+
+Min-conflits ne peut pas compter tous les placements : il ne parcourt pas l'arbre
+de recherche et s'arrête au premier placement valide. Il peut revisiter un même
+placement et rien n'assure qu'il visitera tous les autres. L'option `tout` est
+refusée avec le code de sortie 1.
+
+### Vérifier les placements
+
+Les programmes `c/verificateur.c` et `javascript/verificateur.js` lisent la première
+ligne de la sortie de `nreines`. Ils exigent exactement N colonnes entières entre
+0 et N-1 et utilisent trois tableaux d'occupation pour détecter les colonnes et
+diagonales partagées en O(N). Les lignes suivantes, dont `NOEUDS`, sont ignorées.
+`AUCUNE_SOLUTION` est accepté seulement pour N = 2 ou N = 3. Un résultat correct
+donne `VALIDE` et le code 0, sinon `INVALIDE <raison>` et le code 1.
+
+Le tampon C de 128 000 octets accepte la ligne d'environ 50 000 caractères de
+N = 10 000. La lecture est bornée pour signaler aussi une ligne trop longue comme
+invalide. Le JavaScript lit l'entrée avec `fs.readFileSync(0, "utf8")`.
+Les deux vérificateurs acceptent également les placements du socle.
+
+### Bonus : masques de bits
+
+`bits` garde le backtracking et l'ordre des colonnes de `occupation`, mais remplace
+les trois tableaux d'occupation par trois entiers de 32 bits. Les masques de
+diagonales se décalent d'une colonne à chaque descente. En JavaScript, le décalage
+à droite est non signé (`>>>`), comme avec `uint32_t` en C, y compris pour N = 32.
+La limite est 32 ; N = 33 est refusé avec le code 1.
+
+Les solutions, leur nombre en mode `tout` et les nœuds sont identiques à
+`occupation`. Le gain vient du coût des tests, pas d'un arbre plus petit.
+Voici quelques temps médians de la nouvelle campagne :
+
+| Cas | C occupation (ms) | C bits (ms) | Gain C | JS occupation (ms) | JS bits (ms) | Gain JS |
+|---|---|---|---|---|---|---|
+| 24 | 31,738 | 8,855 | 3,58 fois | 54,218 | 22,505 | 2,41 fois |
+| 32 | 6784,266 | 1790,984 | 3,79 fois | 12627,023 | 4898,577 | 2,58 fois |
+| 12 tout | 42,817 | 13,329 | 3,21 fois | 72,079 | 27,743 | 2,60 fois |
+| 14 tout | 1467,203 | 458,675 | 3,20 fois | 2404,920 | 901,536 | 2,67 fois |
+
+Tous les cas du socle sont mesurés pour `bits` : un placement de N = 8 à 32 par
+pas de 4, puis le comptage de N = 4 à 14. Graphiques :
+[un placement](temps_bits_un_placement.png) et [comptage](temps_bits_tout.png).
+Les masques accélèrent la recherche, mais le nombre de nœuds et la croissance
+exponentielle du backtracking restent les mêmes.
+
+### Recommandation et validation
+
+Pour **compter jusqu'à N = 14**, utiliser `occupation`, ou `bits` pour profiter du
+gain mesuré. Pour **chercher un placement de N = 8 à 1 000**, recommander
+`minconflits` : les cas mesurés prennent moins d'une seconde et cette approche
+résout également N = 10 000. Le backtracking garde l'intérêt d'explorer
+systématiquement tous les placements et de prouver l'absence de solution.
+
+Les commandes de validation sont `make` dans `c/` (`mingw32-make` sous Windows),
+`python scripts/comparer.py --cmd1 "c\nreines.exe" --cmd2 "node javascript/nreines.js" --cas tests/cas_tests.txt`
+puis `python tests/verifier_etape5.py`. La suite dédiée contrôle les références
+exactes, les codes d'erreur, les sorties correctes et fausses des vérificateurs,
+et l'égalité de `bits` et `occupation` pour N = 1 à 14 dans les deux modes, puis
+pour N = 32 avec un placement. Le 02/12/2026, la compilation forcée passe sans
+avertissement, le comparateur donne **57 cas identiques sur 57** et la suite dédiée
+réussit ses **234 exécutions**. Les empreintes des fonctions du socle, des cinq
+fichiers du kit et des mesures historiques sont identiques avant et après le travail.

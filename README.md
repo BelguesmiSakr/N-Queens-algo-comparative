@@ -35,8 +35,19 @@ Sous Windows, la commande Python s'appelle `python` ; ailleurs, souvent `python3
 ./programme <algorithme> <N> tout     compte tous les placements
 ```
 
-Algorithmes : `naif`, `occupation` (socle), `minconflits` (approfondissement, voir la
-[spécification de l'étape 5](#spécification-de-létape-5)), `bits` (bonus).
+Algorithmes disponibles : `naif`, `occupation` (socle), `minconflits` (recherche locale)
+et `bits` (bonus avec masques de bits).
+
+| Algorithme | N accepté | Option `tout` |
+|---|---|---|
+| `naif`, `occupation` | 1 à 1 000 | oui |
+| `minconflits` | 1 à 10 000 | refusée, code de sortie 1 |
+| `bits` | 1 à 32 | oui |
+
+`NOEUDS` compte les caméras posées pour les backtrackings et les **déplacements** pour
+`minconflits`. Celui-ci utilise une graine fixe (42) et conserve la même suite de hasard
+entre les essais : les sorties C et JavaScript sont reproductibles et identiques.
+Voir la [spécification de l'étape 5](#spécification-de-létape-5) pour les détails.
 
 ## Les approches
 
@@ -171,10 +182,15 @@ Depuis le dossier `c/` :
 make
 ```
 
-Sans `make` :
+Sous Windows avec MinGW, utilisez `mingw32-make` si la commande `make` n'existe pas.
+Le Makefile compile `nreines` et `verificateur` ; le lanceur de mémoire du kit est
+compilé uniquement sous Linux, macOS ou WSL.
+
+Sans `make`, depuis `c/` :
 
 ```
 gcc -std=c11 -O2 -Wall -Wextra -o nreines nreines.c commun.c
+gcc -std=c11 -O2 -Wall -Wextra -o verificateur verificateur.c commun.c
 ```
 
 Puis, depuis la racine du dépôt :
@@ -182,6 +198,8 @@ Puis, depuis la racine du dépôt :
 ```
 c/nreines naif 8
 node javascript/nreines.js naif 8
+c/nreines minconflits 1000
+node javascript/nreines.js bits 8 tout
 ```
 
 ## Vérifier que les deux versions donnent la même sortie
@@ -192,6 +210,33 @@ python scripts/comparer.py --cmd1 "c/nreines" --cmd2 "node javascript/nreines.js
 
 Sous Windows, écrivez le chemin avec une barre oblique inverse et l'extension : `--cmd1 "c\nreines.exe"`.
 
+Le fichier contient **57 cas** : socle, références min-conflits, grands N, bonus `bits`
+et entrées invalides. Les vérifications propres à l'étape 5 se lancent avec :
+
+```
+python tests/verifier_etape5.py
+```
+
+Ce programme contrôle les valeurs de référence du 5.4, les codes de sortie, les
+vérificateurs et l'égalité des sorties de `bits` et `occupation`.
+
+## Vérifier un placement
+
+Les vérificateurs lisent la première ligne de la sortie de `nreines` et contrôlent
+en O(N) le nombre de colonnes, leurs bornes et l'absence de conflit :
+
+```
+c/nreines minconflits 1000 | c/verificateur 1000
+node javascript/nreines.js minconflits 1000 | node javascript/verificateur.js 1000
+c/nreines occupation 8 | c/verificateur 8
+echo "SOLUTION 0 1 2 3" | c/verificateur 4
+```
+
+Sous PowerShell, remplacez les exécutables C par `.\c\nreines.exe` et
+`.\c\verificateur.exe`. Un placement correct donne `VALIDE` et le code 0 ; une sortie
+incorrecte donne `INVALIDE <raison>` et le code 1. `AUCUNE_SOLUTION` est accepté
+uniquement pour N = 2 ou 3. L'argument N doit être compris entre 1 et 10 000.
+
 ## Mesurer
 
 Cas mesurés : `bench/cas_mesures.txt` (un placement pour N = 8 à 32, tous les placements pour N = 4 à 14).
@@ -201,6 +246,44 @@ Sous Windows, écrivez `--cmd "c\nreines.exe"` (la barre oblique simple n'est pa
 python scripts/mesurer.py --cmd "c/nreines" --langage C --cas bench/cas_mesures.txt --sortie results/mesures.csv
 python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_mesures.txt --sortie results/mesures.csv
 ```
+
+Pour l'étape 5, trois listes distinctes permettent de comparer les approches sur
+la même machine, en conservant les mesures historiques du socle :
+
+| Cas | Tailles | Résultats |
+|---|---|---|
+| `bench/cas_minconflits.txt` | un placement, 8 à 32 par pas de 4, puis 100, 1 000 et 10 000 | `results/mesures_minconflits.csv` |
+| `bench/cas_bits.txt` | mêmes tailles que le socle, un placement et `tout` | `results/mesures_bits.csv` |
+| `bench/cas_occupation_etape5.txt` | mêmes tailles que `bits`, référence mesurée à nouveau | `results/mesures_occupation_etape5.csv` |
+
+Depuis la racine, sous Windows :
+
+```
+python scripts/mesurer.py --cmd "c\nreines.exe" --langage C --cas bench/cas_minconflits.txt --sortie results/mesures_minconflits.csv
+python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_minconflits.txt --sortie results/mesures_minconflits.csv
+python scripts/mesurer.py --cmd "c\nreines.exe" --langage C --cas bench/cas_bits.txt --sortie results/mesures_bits.csv --timeout 180
+python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_bits.txt --sortie results/mesures_bits.csv --timeout 180
+python scripts/mesurer.py --cmd "c\nreines.exe" --langage C --cas bench/cas_occupation_etape5.txt --sortie results/mesures_occupation_etape5.csv --timeout 180
+python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_occupation_etape5.txt --sortie results/mesures_occupation_etape5.csv --timeout 180
+python scripts/graphiques.py
+```
+
+Sous Linux, macOS ou WSL, remplacez `c\nreines.exe` par `c/nreines`.
+Le script ajoute les résultats au CSV : avant de refaire une campagne, conservez
+l'ancienne dans un autre fichier pour éviter les doublons. Chaque cas est répété
+5 fois ; Node reçoit 3 échauffements par cas.
+
+Les déplacements identiques dans les deux langages sont relevés dans
+`results/noeuds_minconflits.csv`. Les nouveaux graphiques sont
+`temps_minconflits.png`, `deplacements_minconflits.png`,
+`temps_bits_un_placement.png` et `temps_bits_tout.png`, dans `results/`.
+Leur analyse figure dans le [rapport de l'étape 5](results/rapport.md#6-approfondissement).
+
+Machine des **nouvelles mesures de l'étape 5** (02/12/2026) : AMD Ryzen 5 4600H,
+7,37 Gio de RAM visibles (7 916 032 000 octets), Windows 11 Home 10.0.21996,
+GCC 16.2.0 (MSYS2 UCRT64), Node v24.22.3 et Python 3.13.15.
+La machine d'origine de `results/mesures.csv` n'est pas documentée ; ces métadonnées
+ne s'appliquent pas aux mesures historiques.
 
 ## Résultats (étape 4)
 
@@ -231,10 +314,18 @@ Cette section permet de reprendre le travail dans une nouvelle session.
 - Socle terminé : `naif` et `occupation` fonctionnent en C (`c/nreines.c`) et en
   JavaScript (`javascript/nreines.js`), avec la même structure : `verifier_arguments` /
   `verifierArguments`, `afficher_resultat` / `afficherResultat`, puis `main` en 4 étapes.
-- `comparer.py` donne **29 cas identiques sur 29** (revérifié après la fusion du 02/12).
+- **Étape 5 implémentée**, bonus compris : `minconflits` jusqu'à 10 000 en respectant
+  l'ordre des appels au hasard et les références 5.4 ; `bits` jusqu'à 32, avec les
+  mêmes solutions et nœuds que `occupation` ; vérificateurs C et JavaScript en O(N).
+- `comparer.py` donne **57 cas identiques sur 57** (02/12/2026).
+- `tests/verifier_etape5.py` ajoute les contrôles des références 5.4, des erreurs,
+  des placements et du bonus : **234 exécutions, toutes les vérifications réussies** (02/12/2026).
+- Mesures de l'étape 5 : listes `bench/cas_minconflits.txt`, `bench/cas_bits.txt` et
+  `bench/cas_occupation_etape5.txt`, CSV et graphiques dédiés dans `results/`.
+  Voir [les commandes](#mesurer) et le [rapport](results/rapport.md#6-approfondissement).
 - **Étape 4 faite** (commit `03c3c3a`) :
   - `bench/cas_mesures.txt` : un placement N = 8 à 32 (pas de 4), `tout` N = 4 à 14 ;
-  - `results/mesures.csv` : 56 cas × 2 langages, médiane de 5, 3 échauffements pour Node ;
+  - `results/mesures.csv` : 36 cas × 2 langages, médiane de 5, 3 échauffements pour Node ;
   - `scripts/graphiques.py` → `temps_un_placement.png`, `temps_tout.png`, `memoire.png` ;
   - `results/rapport.md` : explication des mesures et conclusions (exponentiel,
     `occupation` 2 à 3 fois plus rapide, C ≈ 2 fois plus rapide, mémoire ~4 Mo / ~34 Mo).
@@ -245,20 +336,22 @@ Cette section permet de reprendre le travail dans une nouvelle session.
 - Second langage : **JavaScript (Node)**.
 - Règle d'or du groupe : **le code le plus simple possible**, commentaires et rapport
   **en français**.
-- Noms des algorithmes : `naif`, `occupation`, puis `minconflits` (approfondissement).
-- `N_MAX = 1000` : évite une récursion trop profonde (le programme ne doit jamais planter).
+- Noms des algorithmes : `naif`, `occupation`, `minconflits` et `bits`.
+- Limites : `N_MAX = 1000` pour le socle récursif, `N_MAX_MINCONFLITS = 10000`
+  pour la recherche locale sans récursion, `N_MAX_BITS = 32` pour les masques de bits.
+- Min-conflits : `xorshift32`, graine 42, au plus 100 essais de 10 × N déplacements ;
+  l'option `tout` est refusée. Les nœuds additionnent les déplacements de tous les essais.
 - En JavaScript, N est lu avec une expression régulière (et pas `parseInt` seul), pour
   accepter et refuser exactement les mêmes entrées que `strtoll` en C.
-- Sous Windows, `comparer.py` a besoin du chemin `c
-reines.exe`. Dans PowerShell, on lance
+- Sous Windows, `comparer.py` a besoin du chemin `c\nreines.exe`. Dans PowerShell, on lance
   un programme du dossier courant avec `.\` devant.
-- Un seul fichier de cas de mesure (`bench/cas_mesures.txt`) plutôt que deux.
+- Un fichier de cas de mesure par campagne, partagé par C et JavaScript ; les mesures
+  historiques du socle restent dans `results/mesures.csv`.
 
 ### Reste à compléter pour l'étape 4
 
-- **Machine de mesure** : noter dans `results/rapport.md` le processeur, la RAM, le système
-  (Windows ou WSL) et les versions de gcc et Node. Sans cela les mesures ne sont pas
-  reproductibles.
+- **Machine de mesure du socle** : son origine reste à retrouver. La machine actuelle
+  est documentée pour l'étape 5 ; elle ne permet pas d'identifier celle des anciennes mesures.
 - **Mémoire de base** : programmes vides `c/vide.c` et `javascript/vide.js`, pour montrer
   que les ~4 Mo / ~34 Mo viennent du langage et pas de l'algorithme (affirmé dans le
   rapport, mais pas encore mesuré).
@@ -269,10 +362,10 @@ reines.exe`. Dans PowerShell, on lance
 
 ### Prochaines étapes
 
-1. **Étape 5 - Approfondissement** : suivre la section
-   [Spécification de l'étape 5](#spécification-de-létape-5) ci-dessous, point par point.
-2. **Étape 6** : rapport PDF (6 parties, en français) en reprenant `results/rapport.md`,
-   support d'oral, répétition.
+1. **Compléments de l'étape 4** : mesurer la mémoire de base, relever et tracer les
+   nœuds du socle ; retrouver si possible les informations de l'ancienne machine.
+2. **Étape 6** : rapport PDF (6 parties, en français) en reprenant `results/rapport.md`
+   et les résultats de l'étape 5, support d'oral, répétition.
 
 ### Points d'attention
 
@@ -480,5 +573,5 @@ Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche
 - [x] Étape 2 : socle (naif, occupation) en C et en JavaScript
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
 - [x] Étape 4 : mesures et graphiques (reste : machine de mesure, mémoire de base, nœuds)
-- [ ] Étape 5 : min-conflits, vérificateur, optimisation
+- [x] Étape 5 : min-conflits, vérificateurs, mesures et bonus masques de bits
 - [ ] Étape 6 : rapport et oral

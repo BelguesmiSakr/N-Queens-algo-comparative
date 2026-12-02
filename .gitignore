@@ -2,6 +2,7 @@
 c/nreines
 c/*.exe
 c/lanceur_memoire
+c/verificateur
 *.o
 
 # Node

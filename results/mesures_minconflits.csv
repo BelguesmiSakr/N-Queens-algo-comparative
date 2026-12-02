@@ -1,0 +1,21 @@
+langage,cas,statut,mesure,mediane_ms,min_ms,max_ms,duree_totale_mediane_ms,memoire_pic_ko,repetitions
+C,minconflits 8,OK,TEMPS_MS,0.010,0.009,0.010,11.688,3200,5
+C,minconflits 12,OK,TEMPS_MS,0.005,0.005,0.007,11.385,3208,5
+C,minconflits 16,OK,TEMPS_MS,0.044,0.044,0.053,11.543,3208,5
+C,minconflits 20,OK,TEMPS_MS,0.007,0.006,0.007,10.910,3208,5
+C,minconflits 24,OK,TEMPS_MS,0.014,0.014,0.014,10.847,3212,5
+C,minconflits 28,OK,TEMPS_MS,0.011,0.010,0.011,11.549,3204,5
+C,minconflits 32,OK,TEMPS_MS,0.013,0.013,0.014,10.992,3208,5
+C,minconflits 100,OK,TEMPS_MS,0.042,0.040,0.090,10.778,3212,5
+C,minconflits 1000,OK,TEMPS_MS,1.840,1.838,1.867,12.923,3224,5
+C,minconflits 10000,OK,TEMPS_MS,226.446,224.253,227.045,241.300,3196,5
+JavaScript,minconflits 8,OK,TEMPS_MS,0.383,0.345,0.476,57.100,34156,5
+JavaScript,minconflits 12,OK,TEMPS_MS,0.212,0.204,0.323,56.150,33944,5
+JavaScript,minconflits 16,OK,TEMPS_MS,1.337,1.310,1.384,57.537,35316,5
+JavaScript,minconflits 20,OK,TEMPS_MS,0.284,0.276,0.316,56.260,34060,5
+JavaScript,minconflits 24,OK,TEMPS_MS,0.489,0.455,0.501,59.071,34088,5
+JavaScript,minconflits 28,OK,TEMPS_MS,0.387,0.363,0.409,56.108,34032,5
+JavaScript,minconflits 32,OK,TEMPS_MS,0.506,0.444,0.536,55.841,34148,5
+JavaScript,minconflits 100,OK,TEMPS_MS,1.862,1.835,1.965,58.447,35476,5
+JavaScript,minconflits 1000,OK,TEMPS_MS,11.236,11.200,12.004,68.554,39084,5
+JavaScript,minconflits 10000,OK,TEMPS_MS,561.266,543.982,595.621,617.472,42592,5

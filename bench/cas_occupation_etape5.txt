@@ -1,0 +1,19 @@
+# Comparaison sur la machine de mesure de l'etape 5
+occupation 8
+occupation 12
+occupation 16
+occupation 20
+occupation 24
+occupation 28
+occupation 32
+occupation 4 tout
+occupation 5 tout
+occupation 6 tout
+occupation 7 tout
+occupation 8 tout
+occupation 9 tout
+occupation 10 tout
+occupation 11 tout
+occupation 12 tout
+occupation 13 tout
+occupation 14 tout
