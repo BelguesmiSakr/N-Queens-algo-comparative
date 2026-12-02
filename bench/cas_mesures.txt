@@ -1,0 +1,41 @@
+# Cas de mesure : <algorithme> <N> [tout]
+
+# Chercher un placement (sujet : N = 8, 12, 16, 20, 24, 28, 32)
+naif 8
+naif 12
+naif 16
+naif 20
+naif 24
+naif 28
+naif 32
+occupation 8
+occupation 12
+occupation 16
+occupation 20
+occupation 24
+occupation 28
+occupation 32
+
+# Compter tous les placements (sujet : N de 4 a 14)
+naif 4 tout
+naif 5 tout
+naif 6 tout
+naif 7 tout
+naif 8 tout
+naif 9 tout
+naif 10 tout
+naif 11 tout
+naif 12 tout
+naif 13 tout
+naif 14 tout
+occupation 4 tout
+occupation 5 tout
+occupation 6 tout
+occupation 7 tout
+occupation 8 tout
+occupation 9 tout
+occupation 10 tout
+occupation 11 tout
+occupation 12 tout
+occupation 13 tout
+occupation 14 tout

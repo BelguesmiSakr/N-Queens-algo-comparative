@@ -192,16 +192,40 @@ Sous Windows, écrivez le chemin avec une barre oblique inverse et l'extension :
 
 ## Mesurer
 
+Cas mesurés : `bench/cas_mesures.txt` (un placement pour N = 8 à 32, tous les placements pour N = 4 à 14).
+Sous Windows, écrivez `--cmd "c
+reines.exe"` (la barre oblique simple n'est pas acceptée).
+
 ```
 python scripts/mesurer.py --cmd "c/nreines" --langage C --cas bench/cas_mesures.txt --sortie results/mesures.csv
 python scripts/mesurer.py --cmd "node javascript/nreines.js" --langage JavaScript --echauffement 3 --cas bench/cas_mesures.txt --sortie results/mesures.csv
 ```
+
+## Résultats (étape 4)
+
+Mesures dans `results/mesures.csv` (médiane de 5 exécutions, 3 échauffements pour Node),
+graphiques générés par `python scripts/graphiques.py` : `results/temps_un_placement.png`,
+`results/temps_tout.png`, `results/memoire.png`.
+
+| Cas | C naif | C occupation | JS naif | JS occupation |
+|---|---|---|---|---|
+| un placement, N = 32 | 18,6 s | 6,7 s | 45,7 s | 13,7 s |
+| `tout`, N = 14 | 2,9 s | 1,3 s | 5,0 s | 2,6 s |
+
+- Le temps croît de façon **exponentielle** (droites sur l'échelle logarithmique).
+- `occupation` est environ **2 à 3 fois plus rapide** que `naif`, dans les deux langages,
+  pour un même nombre de nœuds.
+- C est environ 2 fois plus rapide que JavaScript sur les grands N.
+- Mémoire : ~4 Mo en C, ~34 Mo en JavaScript (essentiellement la base de Node), quasi
+  identique entre les deux algorithmes.
+
+Explication simplifiée des mesures et des comparaisons : [results/rapport.md](results/rapport.md).
 
 ## Avancement
 
 - [x] Étape 1 : structure du dépôt, outils installés, exemple du kit testé
 - [x] Étape 2 : socle (naif, occupation) en C et en JavaScript
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
-- [ ] Étape 4 : mesures et graphiques
+- [x] Étape 4 : mesures et graphiques
 - [ ] Étape 5 : min-conflits, vérificateur, optimisation
 - [ ] Étape 6 : rapport et oral
