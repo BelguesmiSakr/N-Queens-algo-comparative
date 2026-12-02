@@ -35,7 +35,8 @@ Sous Windows, la commande Python s'appelle `python` ; ailleurs, souvent `python3
 ./programme <algorithme> <N> tout     compte tous les placements
 ```
 
-Algorithmes : `naif`, `occupation` (socle), `minconflits` (approfondissement).
+Algorithmes : `naif`, `occupation` (socle), `minconflits` (approfondissement, voir la
+[spécification de l'étape 5](#spécification-de-létape-5)), `bits` (bonus).
 
 ## Les approches
 
@@ -268,14 +269,8 @@ reines.exe`. Dans PowerShell, on lance
 
 ### Prochaines étapes
 
-1. **Étape 5 - Approfondissement** :
-   - `minconflits` en C et en JS, avec un générateur de hasard écrit à la main, identique
-     dans les deux langages (même graine donc même sortie, pour que `comparer.py` passe) ;
-   - le programme **vérificateur** (relit un placement et dit s'il est valide) ;
-   - ajouter des cas `minconflits` dans `tests/cas_tests.txt` ;
-   - mesurer N = 100, 1 000 et 10 000 (attention : `N_MAX = 1000` limite aujourd'hui N ;
-     `minconflits` n'est pas récursif, il peut accepter plus) ;
-   - une optimisation (masques de bits sur `occupation`) avec le gain mesuré.
+1. **Étape 5 - Approfondissement** : suivre la section
+   [Spécification de l'étape 5](#spécification-de-létape-5) ci-dessous, point par point.
 2. **Étape 6** : rapport PDF (6 parties, en français) en reprenant `results/rapport.md`,
    support d'oral, répétition.
 
@@ -285,6 +280,199 @@ reines.exe`. Dans PowerShell, on lance
 - À l'oral, l'enseignant peut supprimer du code et demander de le réécrire : chacun doit
   comprendre chaque ligne (y compris `scripts/graphiques.py`).
 - Lors d'une fusion (merge) du README, vérifier que cette section n'est pas perdue.
+
+## Spécification de l'étape 5
+
+Choix par défaut décidés le 02/12/2026 et vérifiés avec un prototype en C et en JS (mêmes
+résultats dans les deux langages, N = 10 000 résolu en 0,4 s en C). L'équipe peut les
+changer, mais il faut alors mettre à jour cette section **et** les valeurs de référence (5.4).
+
+### 5.1 Lancement et limites
+
+```
+./nreines minconflits <N>
+```
+
+- `minconflits` s'ajoute aux algorithmes acceptés par `verifier_arguments` /
+  `verifierArguments`, dans les **mêmes** fichiers `c/nreines.c` et `javascript/nreines.js`.
+- Limites de N : `naif` et `occupation` restent à `N_MAX = 1000` (récursion) ;
+  `minconflits` accepte jusqu'à **`N_MAX_MINCONFLITS = 10000`** (pas de récursion).
+- `minconflits <N> tout` est **refusé** : erreur et code de sortie 1 (le sujet le précise :
+  min-conflits ne peut pas compter les placements).
+- Sortie identique au socle : `SOLUTION c0 ... c(N-1)` ou `AUCUNE_SOLUTION`, puis
+  `NOEUDS <nombre>`. Pour min-conflits, **NOEUDS = nombre de déplacements**.
+- Le chronomètre et l'affichage `TEMPS_MS` fonctionnent comme pour le socle.
+
+### 5.2 Générateur de hasard (identique en C et en JS)
+
+`xorshift32`, graine fixe **42**, une seule variable d'état globale, jamais réinitialisée
+pendant l'exécution (les redémarrages continuent la même suite).
+
+```c
+/* C (ajouter #include <stdint.h>) */
+static uint32_t etat = 42;
+
+/* Renvoie un entier entre 0 et k-1 */
+static int hasard(int k)
+{
+    etat ^= etat << 13;
+    etat ^= etat >> 17;
+    etat ^= etat << 5;
+    return (int)(etat % (uint32_t)k);
+}
+```
+
+```js
+// JavaScript : ">>> 0" garde un entier non signé sur 32 bits, comme uint32_t en C
+let etat = 42;
+
+// Renvoie un entier entre 0 et k-1
+function hasard(k) {
+    etat ^= etat << 13;
+    etat >>>= 0;
+    etat ^= etat >>> 17;
+    etat ^= etat << 5;
+    etat >>>= 0;
+    return etat % k;
+}
+```
+
+Piège : en JS, écrire `>>` au lieu de `>>>`, ou oublier `etat >>>= 0`, donne d'autres
+nombres, et `comparer.py` échoue.
+
+### 5.3 Algorithme (fiche E3), dans cet ordre exact
+
+Les appels à `hasard` doivent se faire **exactement** dans cet ordre, sinon C et JS
+divergent.
+
+Données : `colonne_de[N]` et trois tableaux de **compteurs** (des entiers, pas des
+booléens) : `nb_colonne[N]`, `nb_diag1[2N-1]` (indice `ligne + colonne`) et
+`nb_diag2[2N-1]` (indice `ligne - colonne + N - 1`).
+
+```
+noeuds <- 0
+pour essai de 1 a 100                          (MAX_ESSAIS = 100)
+    remettre les 3 tableaux de compteurs a 0
+    pour ligne de 0 a N-1                      placement de depart au hasard
+        colonne_de[ligne] <- hasard(N)
+        ajouter la camera (ligne, colonne_de[ligne]) aux compteurs
+    deplacements <- 0
+    repeter
+        liste <- lignes en conflit, par ordre croissant
+                 (ligne l en conflit, avec c = colonne_de[l] :
+                  nb_colonne[c] + nb_diag1[l+c] + nb_diag2[l-c+N-1] > 3,
+                  car la camera se compte elle-meme 3 fois)
+        si liste est vide : afficher SOLUTION, NOEUDS noeuds, et s'arreter
+        si deplacements = 10 * N : sortir du repeter (essai suivant)
+        ligne <- liste[hasard(taille de liste)]
+        retirer la camera de cette ligne des compteurs
+        pour colonne de 0 a N-1 :
+            conflits = nb_colonne[colonne] + nb_diag1[ligne+colonne]
+                       + nb_diag2[ligne-colonne+N-1]
+        meilleures <- colonnes qui ont le minimum de conflits, par ordre croissant
+        colonne_de[ligne] <- meilleures[hasard(taille de meilleures)]
+        ajouter la camera a sa nouvelle place dans les compteurs
+        deplacements <- deplacements + 1
+        noeuds <- noeuds + 1
+apres 100 essais sans solution : afficher AUCUNE_SOLUTION, NOEUDS noeuds
+```
+
+- Une étape compte comme un déplacement même si la caméra reste dans sa colonne.
+- `noeuds` s'additionne sur tous les essais.
+- Les compteurs donnent les conflits d'une case en **3 lectures** (comme `occupation`) :
+  une étape coûte O(N), pas O(N²). C'est indispensable pour N = 10 000.
+- N = 2 et N = 3 n'ont pas de solution : l'algorithme s'arrête de lui-même après 100 essais.
+
+### 5.4 Valeurs de référence (prototype, C et JS identiques)
+
+| Commande | Sortie attendue |
+|---|---|
+| `minconflits 1` | `SOLUTION 0` puis `NOEUDS 0` |
+| `minconflits 2` | `AUCUNE_SOLUTION` puis `NOEUDS 2000` |
+| `minconflits 3` | `AUCUNE_SOLUTION` puis `NOEUDS 3000` |
+| `minconflits 4` | `SOLUTION 2 0 3 1` puis `NOEUDS 3` |
+| `minconflits 8` | `SOLUTION 5 1 6 0 2 4 7 3` puis `NOEUDS 94` (2 essais) |
+| `minconflits 12` | `SOLUTION 4 8 3 11 9 2 0 5 7 1 10 6` puis `NOEUDS 19` |
+| `minconflits 16` | `NOEUDS 426` (3 essais) |
+| `minconflits 1000` | `NOEUDS 711` |
+| `minconflits 10000` | `NOEUDS 6232` |
+
+Si l'implémentation ne retrouve pas ces valeurs, elle ne suit pas 5.2 et 5.3 à la lettre.
+
+### 5.5 Programme vérificateur
+
+Fichiers `c/verificateur.c` (cible ajoutée au `Makefile`, compilé avec `commun.c`) et
+`javascript/verificateur.js`. Il lit la sortie de `nreines` sur l'entrée standard :
+
+```
+c/nreines minconflits 1000 | c/verificateur 1000
+node javascript/nreines.js minconflits 1000 | node javascript/verificateur.js 1000
+```
+
+- Argument : N (mêmes contrôles que `nreines`, entre 1 et 10 000).
+- Il lit la première ligne. Si elle contient `SOLUTION` suivi d'exactement N entiers, chacun
+  entre 0 et N-1, sans deux caméras sur la même colonne ou la même diagonale (vérifié avec
+  des tableaux d'occupation, en O(N)), il affiche `VALIDE` et sort avec le code 0.
+- `AUCUNE_SOLUTION` est accepté seulement pour N = 2 ou 3 (les seuls N sans solution) :
+  `VALIDE`, code 0.
+- Dans tous les autres cas, il affiche `INVALIDE <raison courte>` (par exemple
+  `INVALIDE colonne 3 utilisee deux fois`) et sort avec le code 1.
+- Une ligne fait jusqu'à ~50 000 caractères pour N = 10 000 : en C, prévoir un tampon assez
+  grand pour `lire_ligne` (par exemple 128 000 octets, réservé avec `allouer`) ; en JS,
+  tout lire avec `fs.readFileSync(0, "utf8")`.
+- Le vérificateur doit aussi accepter les sorties de `naif` et `occupation`.
+
+### 5.6 Tests
+
+Ajouter dans `tests/cas_tests.txt`, puis relancer `comparer.py` (tout doit être identique) :
+
+```
+minconflits 1
+minconflits 2
+minconflits 3
+minconflits 4
+minconflits 8
+minconflits 100
+minconflits 1000
+minconflits 8 tout
+minconflits 0
+minconflits 10001
+```
+
+Les trois derniers doivent donner une erreur (code 1). `naif 1001` doit rester une erreur.
+
+Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche `VALIDE` pour
+`minconflits` avec N = 8, 100, 1 000 et 10 000, et pour `occupation 8`, et qu'il affiche
+`INVALIDE` pour une sortie fausse, par exemple `echo "SOLUTION 0 1 2 3" | c/verificateur 4`.
+
+### 5.7 Mesures
+
+- `bench/cas_minconflits.txt` : `minconflits` pour N = 8, 12, 16, 20, 24, 28, 32, 100,
+  1000 et 10000, mesuré avec `mesurer.py` en C puis en JS (`--echauffement 3`), vers
+  `results/mesures_minconflits.csv`.
+- Relever NOEUDS (déplacements) pour chaque N : c'est la réponse à la question du rapport
+  « en combien de déplacements ? ».
+- Compléter `scripts/graphiques.py` : temps de `minconflits` comparé à `occupation`, et
+  déplacements en fonction de N.
+
+### 5.8 Bonus : masques de bits (`bits`)
+
+- Nouvel algorithme `bits` dans `nreines` : le même backtracking que `occupation`, mais
+  les 3 tableaux sont remplacés par 3 entiers de 32 bits (`uint32_t` en C ; en JS, les
+  opérateurs `&`, `|` et `<<` travaillent déjà sur 32 bits).
+- Limité à **N ≤ 32** (erreur au-delà, cas à ajouter aux tests).
+- Même ordre de colonnes (0 à N-1) : sortie **identique** à `occupation`, NOEUDS compris.
+- Mesurer avec les mêmes cas que le socle et reporter le gain par rapport à `occupation`.
+
+### 5.9 Questions du rapport liées à l'étape 5
+
+- Min-conflits trouve-t-il toujours un placement ? Non pour N = 2 et 3 ; parfois après
+  plusieurs essais (N = 8, N = 16). En combien de déplacements ? Tableau 5.4 et mesures.
+- Pourquoi ne peut-il pas compter tous les placements ? Il ne parcourt pas l'arbre de
+  recherche : il s'arrête au premier placement valide, et le hasard ne garantit pas de
+  visiter tous les placements, ni de ne pas revoir deux fois le même.
+- Quelle approche recommander pour chaque taille ? Compter jusqu'à 14 : `occupation`
+  (ou `bits`). Un placement de 8 à 1 000 : `minconflits` (moins d'une seconde).
 
 ## Avancement
 
