@@ -1,0 +1,11 @@
+# Min-conflits : chercher un placement
+minconflits 8
+minconflits 12
+minconflits 16
+minconflits 20
+minconflits 24
+minconflits 28
+minconflits 32
+minconflits 100
+minconflits 1000
+minconflits 10000

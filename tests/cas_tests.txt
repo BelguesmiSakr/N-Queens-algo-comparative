@@ -37,3 +37,39 @@ inconnu 8
 naif
 naif 8 tout encore
 naif 1001
+
+# Min-conflits : cas limites, references et grands parkings
+minconflits 1
+minconflits 2
+minconflits 3
+minconflits 4
+minconflits 8
+minconflits 12
+minconflits 16
+minconflits 100
+minconflits 1000
+minconflits 10000
+
+# Min-conflits : entrees invalides (code 1)
+minconflits 8 tout
+minconflits 0
+minconflits 10001
+
+# Masques de bits : meme sortie que occupation, comptage compris
+bits 1
+bits 2
+bits 3
+bits 4
+bits 8
+bits 12
+bits 32
+bits 1 tout
+bits 2 tout
+bits 3 tout
+bits 4 tout
+bits 8 tout
+
+# Masques de bits : entrees invalides (code 1)
+bits 0
+bits 33
+bits 8 toutes

@@ -1,0 +1,23 @@
+# Masques de bits : memes tailles que le socle
+
+# Chercher un placement
+bits 8
+bits 12
+bits 16
+bits 20
+bits 24
+bits 28
+bits 32
+
+# Compter tous les placements
+bits 4 tout
+bits 5 tout
+bits 6 tout
+bits 7 tout
+bits 8 tout
+bits 9 tout
+bits 10 tout
+bits 11 tout
+bits 12 tout
+bits 13 tout
+bits 14 tout

@@ -1,6 +1,6 @@
 # Makefile du projet N reines
 #
-# "make"        : compile le programme nreines et le lanceur de mémoire
+# "make"        : compile nreines, verificateur et le lanceur de mémoire (hors Windows)
 # "make clean"  : supprime les programmes compilés
 #
 # Sans make (Windows), compilez à la main depuis le dossier c/ :
@@ -9,11 +9,26 @@
 CC = gcc
 CFLAGS = -std=c11 -O2 -Wall -Wextra
 
-tout: nreines lanceur_memoire
+# Le lanceur du kit utilise les appels système Unix, absents sous Windows.
+ifeq ($(OS),Windows_NT)
+EXT = .exe
+LANCEUR =
+else
+EXT =
+LANCEUR = lanceur_memoire
+endif
+
+tout: nreines$(EXT) verificateur$(EXT) $(LANCEUR)
+
+.PHONY: tout clean
 
 # Programme principal : toutes les approches (naif, occupation, ...)
-nreines: nreines.c commun.c commun.h
-	$(CC) $(CFLAGS) -o nreines nreines.c commun.c
+nreines$(EXT): nreines.c commun.c commun.h
+	$(CC) $(CFLAGS) -o $@ nreines.c commun.c
+
+# Vérification d'un placement lu sur l'entrée standard.
+verificateur$(EXT): verificateur.c commun.c commun.h
+	$(CC) $(CFLAGS) -o $@ verificateur.c commun.c
 
 # Lanceur utilisé par scripts/mesurer.py pour mesurer la mémoire
 # (Linux, macOS et WSL uniquement, inutile sous Windows).
@@ -21,4 +36,9 @@ lanceur_memoire: lanceur_memoire.c
 	$(CC) $(CFLAGS) -o lanceur_memoire lanceur_memoire.c
 
 clean:
-	rm -f nreines nreines.exe lanceur_memoire
+ifeq ($(OS),Windows_NT)
+	if exist nreines.exe del /Q nreines.exe
+	if exist verificateur.exe del /Q verificateur.exe
+else
+	rm -f nreines verificateur lanceur_memoire
+endif
