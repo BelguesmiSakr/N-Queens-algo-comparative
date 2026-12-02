@@ -322,6 +322,8 @@ Explication simplifiée des mesures et des comparaisons : [results/rapport.md](r
 
 ## Point de reprise (dernière mise à jour : 02/12/2026)
 
+Groupe : Sakr Belguesmi, Amani Cherif, Mouloud Oumaouche.
+
 Cette section permet de reprendre le travail dans une nouvelle session.
 
 ### État actuel
@@ -377,7 +379,7 @@ Cette section permet de reprendre le travail dans une nouvelle session.
 
 ### Prochaines étapes
 
-1. **Étape 6** : rapport et support d'oral rédigés (`docs/`). Reste : noms des membres, répétition
+1. **Étape 6** : rapport et support d'oral rédigés (`docs/`). Reste : répétition
    chronométrée de l'oral, dépôt de la version finale.
 
 ### Points d'attention
@@ -589,7 +591,7 @@ Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche
 - [x] Étape 5 : min-conflits, vérificateurs, mesures et bonus masques de bits
 - [x] Étape 6 (rédaction) : rapport d'analyse `docs/rapport_analyse.pdf` (5 pages, plan en 6 parties),
   support d'oral `docs/support_oral.pdf` et `docs/notes_oral.md`
-  - [ ] à faire par le groupe : compléter les noms des membres, répéter l'oral en se chronométrant,
+  - [ ] à faire par le groupe : répéter l'oral en se chronométrant,
     déposer la version finale à l'heure demandée
 
 ### Régénérer les PDF de l'étape 6

@@ -50,6 +50,4 @@ backtracking par masques de bits pour compter les placements jusqu'à 14 × 14. 
 ## À vérifier avant la soutenance
 
 - Le projet compile et se lance sur un autre ordinateur (`make` dans `c/`, puis `comparer.py`).
-- Remplacer « [noms des membres à compléter] » dans `rapport_analyse.html` et `support_oral.html`,
-  puis régénérer les PDF (commande dans le README).
 - Chaque membre sait réécrire `attaquee` / `placer_naif` / `placer_occupation` de mémoire.
