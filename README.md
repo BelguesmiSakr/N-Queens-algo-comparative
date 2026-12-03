@@ -202,6 +202,14 @@ c/nreines minconflits 1000
 node javascript/nreines.js bits 8 tout
 ```
 
+## Interface graphique
+
+Ouvrez `interface/index.html` dans un navigateur (double-clic, aucune installation). Elle permet de
+choisir l'algorithme et N, de résoudre d'un coup ou d'animer la recherche pas à pas, et affiche le
+placement sur le parking, les nœuds, le temps et la validité. `interface/algos.js` reprend les
+algorithmes du projet : mêmes placements et mêmes nœuds que les programmes C et JavaScript.
+Pour dessiner dans le terminal : `python scripts/afficher.py occupation 8`.
+
 ## Vérifier que les deux versions donnent la même sortie
 
 ```
