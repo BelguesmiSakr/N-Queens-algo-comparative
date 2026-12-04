@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N reines – placement de caméras</title>
+<style>
+  :root { --bleu: #14375e; --gris: #5b6672; --fond: #f4f6f9; --bord: #c9d2dc; --ok: #1b8a5a; --ko: #c0392b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: var(--fond); color: #1a1a1a; }
+  header { background: var(--bleu); color: #fff; padding: 14px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 2px 0 0; font-size: 13px; color: #cfdcec; }
+  main { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
+  .panneau { background: #fff; border: 1px solid var(--bord); border-radius: 8px; padding: 16px; }
+  .commandes { flex: 1 1 290px; max-width: 360px; }
+  .plateau { flex: 2 1 420px; display: flex; flex-direction: column; align-items: center; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 3px; }
+  select, input[type=number] { width: 100%; padding: 7px 8px; font-size: 15px; border: 1px solid var(--bord); border-radius: 5px; }
+  input[type=range] { width: 100%; }
+  .boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button { padding: 8px 14px; font-size: 14px; border: 0; border-radius: 5px; background: var(--bleu); color: #fff; cursor: pointer; }
+  button.second { background: #e8eef5; color: var(--bleu); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .radio { display: flex; gap: 14px; font-size: 14px; }
+  .radio label { font-weight: 400; margin: 0; display: flex; gap: 5px; align-items: center; }
+  .note { font-size: 12.5px; color: var(--gris); margin: 6px 0 0; line-height: 1.4; }
+  canvas { max-width: 100%; height: auto; border: 1px solid var(--bord); background: #fff; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 14px; width: 100%; max-width: 620px; }
+  dt { color: var(--gris); }
+  dd { margin: 0; font-weight: 600; word-break: break-word; }
+  .ok { color: var(--ok); }
+  .ko { color: var(--ko); }
+  #solution { font-family: Consolas, monospace; font-weight: 400; font-size: 12.5px; max-height: 60px; overflow: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Placement de caméras – problème des N reines</h1>
+  <p>Choisissez un algorithme et la taille du parking, puis résolvez d'un coup ou regardez-le chercher pas à pas.</p>
+</header>
+
+<main>
+  <section class="panneau commandes">
+    <label for="algo">Algorithme</label>
+    <select id="algo">
+      <option value="occupation">occupation – backtracking, 3 tableaux</option>
+      <option value="naif">naif – backtracking, test O(N)</option>
+      <option value="bits">bits – backtracking, masques de bits (N ≤ 32)</option>
+      <option value="minconflits">minconflits – recherche locale</option>
+    </select>
+    <p class="note" id="description"></p>
+
+    <label for="n">Taille du parking N (<span id="plage"></span>)</label>
+    <input type="number" id="n" value="8" min="1" step="1">
+
+    <label>Mode</label>
+    <div class="radio">
+      <label><input type="radio" name="mode" value="un" checked> un placement</label>
+      <label><input type="radio" name="mode" value="tout" id="radioTout"> tous les placements</label>
+    </div>
+
+    <label for="vitesse">Vitesse de l'animation</label>
+    <input type="range" id="vitesse" min="0" max="100" value="60">
+
+    <div class="boutons">
+      <button id="resoudre">Résoudre</button>
+      <button id="animer" class="second">Animer</button>
+      <button id="pause" class="second" disabled>Pause</button>
+      <button id="stop" class="second" disabled>Arrêter</button>
+    </div>
+    <p class="note" id="avertissement"></p>
+  </section>
+
+  <section class="panneau plateau">
+    <canvas id="plateau" width="560" height="560"></canvas>
+    <dl>
+      <dt>Statut</dt><dd id="statut">–</dd>
+      <dt>Nœuds / déplacements</dt><dd id="noeuds">–</dd>
+      <dt>Temps (résolution d'un coup)</dt><dd id="temps">–</dd>
+      <dt>Nombre de placements</dt><dd id="nombre">–</dd>
+      <dt>Placement</dt><dd id="solution">–</dd>
+    </dl>
+  </section>
+</main>
+
+<script src="algos.js"></script>
+<script>
+"use strict";
+const DESCRIPTIONS = {
+  occupation: "Backtracking ligne par ligne. Trois tableaux retiennent les colonnes et diagonales prises : tester une case = 3 lectures.",
+  naif: "Backtracking ligne par ligne. Pour tester une case, on compare avec toutes les caméras déjà posées (coût O(N)). Même arbre que occupation.",
+  bits: "Backtracking identique à occupation, mais les tableaux sont remplacés par trois entiers de 32 bits (masques). Même arbre, plus rapide.",
+  minconflits: "Placement aléatoire, puis on déplace une caméra en conflit vers la colonne qui crée le moins de conflits (graine 42, 100 essais au plus). Ne peut pas compter.",
+};
+const $ = (id) => document.getElementById(id);
+const canvas = $("plateau");
+const ctx = canvas.getContext("2d");
+
+let generateur = null;     // animation en cours
+let minuteur = null;
+let enPause = false;
+let colonnes = [];         // placement affiché
+let surligne = null;       // {ligne, colonne, couleur}
+let conflits = [];         // lignes en conflit (min-conflits)
+
+function mode() { return document.querySelector('input[name=mode]:checked').value; }
+
+function limite() {
+  const l = LIMITES[$("algo").value];
+  return mode() === "tout" ? l.tout : l.placement;
+}
+
+function majFormulaire() {
+  const algo = $("algo").value;
+  $("description").textContent = DESCRIPTIONS[algo];
+  const tout = $("radioTout");
+  tout.disabled = algo === "minconflits";
+  if (tout.disabled && tout.checked) document.querySelector('input[name=mode][value=un]').checked = true;
+  $("plage").textContent = "1 à " + limite();
+  $("n").max = limite();
+  const n = parseInt($("n").value, 10);
+  let msg = "";
+  if (mode() === "tout" && n > 11) msg = "Compter tous les placements au-delà de N = 11 peut prendre quelques secondes.";
+  else if (algo !== "minconflits" && n > 24) msg = "Le backtracking devient lent ici (jusqu'à plusieurs secondes) : la page peut se figer.";
+  else if (algo === "minconflits" && n > 100) msg = "Au-delà de N = 100, le placement est dessiné en points et l'animation n'est pas proposée.";
+  $("avertissement").textContent = msg;
+}
+
+function lireN() {
+  const texte = $("n").value.trim();
+  const n = Number(texte);
+  if (!/^\d+$/.test(texte) || n < 1 || n > limite()) {
+    statut("N doit être un entier entre 1 et " + limite() + " pour cet algorithme et ce mode.", true);
+    return null;
+  }
+  return n;
+}
+
+function statut(texte, erreur) {
+  $("statut").textContent = texte;
+  $("statut").className = erreur ? "ko" : "";
+}
+
+function effacerResultats() {
+  for (const id of ["noeuds", "temps", "nombre", "solution"]) $(id).textContent = "–";
+}
+
+// ---------------------------------------------------------------- dessin
+function dessiner(n) {
+  const T = canvas.width;
+  ctx.clearRect(0, 0, T, T);
+  const c = T / n;
+  if (c >= 6) {
+    for (let l = 0; l < n; l++) for (let k = 0; k < n; k++) {
+      ctx.fillStyle = (l + k) % 2 ? "#b8c6d8" : "#eef2f7";
+      ctx.fillRect(k * c, l * c, c, c);
+    }
+  } else {
+    ctx.fillStyle = "#eef2f7";
+    ctx.fillRect(0, 0, T, T);
+  }
+  if (surligne) {
+    ctx.fillStyle = surligne.couleur;
+    ctx.fillRect(surligne.colonne * c, surligne.ligne * c, c, c);
+  }
+  const enConflit = new Set(conflits);
+  for (let l = 0; l < colonnes.length; l++) {
+    const k = colonnes[l];
+    if (k < 0) continue;
+    ctx.fillStyle = enConflit.has(l) ? "#c0392b" : "#14375e";
+    const x = (k + 0.5) * c, y = (l + 0.5) * c;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(c * 0.36, 1.6), 0, Math.PI * 2);
+    ctx.fill();
+    if (c >= 22) {                       // petit objectif de caméra
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(x, y, c * 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function afficherSolution(cols) {
+  $("solution").textContent = cols.length <= 200 ? cols.join(" ") : cols.slice(0, 40).join(" ") + " … (" + cols.length + " valeurs)";
+}
+
+// ---------------------------------------------------------------- résolution d'un coup
+function resoudreMaintenant() {
+  arreter();
+  const n = lireN();
+  if (n === null) return;
+  const algo = $("algo").value;
+  const tout = mode() === "tout";
+  statut("Calcul…");
+  effacerResultats();
+  setTimeout(() => {
+    const r = resoudre(algo, n, tout);
+    colonnes = r.solution || [];
+    surligne = null; conflits = [];
+    dessiner(n);
+    $("noeuds").textContent = r.noeuds.toLocaleString("fr-FR");
+    $("temps").textContent = r.ms.toFixed(r.ms < 1 ? 3 : 1) + " ms";
+    if (tout) {
+      $("nombre").textContent = r.solutions.toLocaleString("fr-FR");
+      statut("Terminé : " + r.solutions.toLocaleString("fr-FR") + " placement(s).");
+    } else if (r.solution) {
+      $("nombre").textContent = "1 (le premier trouvé)";
+      afficherSolution(r.solution);
+      const ok = estValide(r.solution);
+      statut(ok ? "Placement valide." : "Placement INVALIDE !", !ok);
+    } else {
+      $("nombre").textContent = "0";
+      statut(algo === "minconflits" && n >= 4 ? "Aucune solution trouvée (100 essais épuisés)." : "Aucune solution (N = " + n + ").", false);
+    }
+  }, 20);
+}
+
+// ---------------------------------------------------------------- animation
+function delai() { return Math.round(600 * Math.pow(1 - $("vitesse").value / 100, 2.2)); }
+
+function boutonsAnimation(enCours) {
+  $("pause").disabled = !enCours;
+  $("stop").disabled = !enCours;
+  $("resoudre").disabled = enCours;
+  $("animer").disabled = enCours;
+}
+
+function animer() {
+  arreter();
+  const n = lireN();
+  if (n === null) return;
+  const algo = $("algo").value;
+  if (mode() === "tout") { statut("L'animation montre un placement : choisissez « un placement ».", true); return; }
+  if (algo === "minconflits" ? n > 100 : n > 16) {
+    statut("Animation limitée à N ≤ " + (algo === "minconflits" ? 100 : 16) + " : utilisez « Résoudre ».", true);
+    return;
+  }
+  effacerResultats();
+  colonnes = []; surligne = null; conflits = [];
+  dessiner(n);
+  generateur = pasAPas(algo, n);
+  enPause = false;
+  $("pause").textContent = "Pause";
+  boutonsAnimation(true);
+  statut("Animation en cours…");
+  pas(n, algo);
+}
+
+function pas(n, algo) {
+  if (!generateur) return;
+  if (enPause) { minuteur = setTimeout(() => pas(n, algo), 100); return; }
+  const { value: e, done } = generateur.next();
+  if (done) { arreter(); return; }
+  colonnes = e.cols;
+  surligne = null;
+  conflits = [];
+  let attente = delai();
+  if (e.action === "pose") surligne = { ligne: e.ligne, colonne: e.colonne, couleur: "#a8e0c0" };
+  else if (e.action === "retrait") { surligne = { ligne: e.ligne, colonne: e.colonne, couleur: "#f2b8b0" }; }
+  else if (e.action === "etat") { conflits = e.conflits; }
+  dessiner(n);
+  $("noeuds").textContent = e.noeuds.toLocaleString("fr-FR");
+  if (e.action === "fin") {
+    colonnes = e.trouve ? e.cols.slice() : [];
+    dessiner(n);
+    if (e.trouve) {
+      afficherSolution(colonnes);
+      $("nombre").textContent = "1 (le premier trouvé)";
+      const ok = estValide(colonnes);
+      statut(ok ? "Terminé : placement valide." : "Placement INVALIDE !", !ok);
+    } else {
+      $("nombre").textContent = "0";
+      statut(algo === "minconflits" && n >= 4 ? "Aucune solution trouvée (100 essais épuisés)." : "Aucune solution (N = " + n + ").", false);
+    }
+    generateur = null;
+    boutonsAnimation(false);
+    return;
+  }
+  if (algo === "minconflits") $("statut").textContent = "Essai " + e.essai + " : " + e.nombreConflits + " caméra(s) en conflit";
+  else $("statut").textContent = e.action === "pose" ? "Pose d'une caméra : ligne " + e.ligne + ", colonne " + e.colonne
+                                                    : "Impasse : retour arrière (ligne " + e.ligne + ")";
+  minuteur = setTimeout(() => pas(n, algo), attente);
+}
+
+function arreter() {
+  clearTimeout(minuteur);
+  minuteur = null;
+  generateur = null;
+  enPause = false;
+  boutonsAnimation(false);
+}
+
+$("resoudre").onclick = resoudreMaintenant;
+$("animer").onclick = animer;
+$("pause").onclick = () => { enPause = !enPause; $("pause").textContent = enPause ? "Reprendre" : "Pause"; };
+$("stop").onclick = () => { arreter(); statut("Animation arrêtée."); };
+$("algo").onchange = majFormulaire;
+$("n").oninput = majFormulaire;
+document.querySelectorAll("input[name=mode]").forEach((r) => r.onchange = majFormulaire);
+
+majFormulaire();
+colonnes = [];
+dessiner(8);
+</script>
+</body>
+</html>
