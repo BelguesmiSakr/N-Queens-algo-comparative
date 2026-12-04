@@ -13,8 +13,8 @@
   header p { margin: 2px 0 0; font-size: 13px; color: #cfdcec; }
   main { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px; max-width: 1100px; margin: 0 auto; }
   .panneau { background: #fff; border: 1px solid var(--bord); border-radius: 8px; padding: 16px; }
-  .commandes { flex: 1 1 290px; max-width: 360px; }
-  .plateau { flex: 2 1 420px; display: flex; flex-direction: column; align-items: center; }
+  .commandes { flex: 1 1 290px; max-width: 380px; align-self: flex-start; }
+  .plateau { flex: 2 1 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 3px; }
   select, input[type=number] { width: 100%; padding: 7px 8px; font-size: 15px; border: 1px solid var(--bord); border-radius: 5px; }
   input[type=range] { width: 100%; }
@@ -26,12 +26,19 @@
   .radio label { font-weight: 400; margin: 0; display: flex; gap: 5px; align-items: center; }
   .note { font-size: 12.5px; color: var(--gris); margin: 6px 0 0; line-height: 1.4; }
   canvas { max-width: 100%; height: auto; border: 1px solid var(--bord); background: #fff; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 14px; width: 100%; max-width: 620px; }
+  h2 { font-size: 13px; margin: 18px 0 0; color: var(--bleu); text-transform: uppercase; letter-spacing: .04em; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 14px; }
   dt { color: var(--gris); }
   dd { margin: 0; font-weight: 600; word-break: break-word; }
   .ok { color: var(--ok); }
   .ko { color: var(--ko); }
+  #statut { min-height: 2.6em; }
   #solution { font-family: Consolas, monospace; font-weight: 400; font-size: 12.5px; max-height: 60px; overflow: auto; }
+  #legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: #333; max-width: 560px; }
+  #legende span { display: inline-flex; align-items: center; gap: 5px; }
+  #legende i { display: inline-block; width: 14px; height: 14px; border: 1px solid #9aa6b2; border-radius: 2px; }
+  #legende i.trait { height: 4px; border: 0; }
+  #legende b { font-family: Consolas, monospace; }
 </style>
 </head>
 <body>
@@ -66,21 +73,28 @@
     <div class="boutons">
       <button id="resoudre">Résoudre</button>
       <button id="animer" class="second">Animer</button>
+      <button id="pas" class="second">Pas suivant</button>
       <button id="pause" class="second" disabled>Pause</button>
       <button id="stop" class="second" disabled>Arrêter</button>
     </div>
     <p class="note" id="avertissement"></p>
+
+    <h2>Résultats</h2>
+    <dl>
+      <dt>Statut</dt><dd id="statut">–</dd>
+      <dt>Nœuds / déplacements</dt><dd id="noeuds">–</dd>
+      <dt>Cases testées</dt><dd id="tests">–</dd>
+      <dt>Coût des tests</dt><dd id="operations">–</dd>
+      <dt>Temps (d'un coup)</dt><dd id="temps">–</dd>
+      <dt>Nombre de placements</dt><dd id="nombre">–</dd>
+      <dt>Placement</dt><dd id="solution">–</dd>
+    </dl>
   </section>
 
   <section class="panneau plateau">
     <canvas id="plateau" width="560" height="560"></canvas>
-    <dl>
-      <dt>Statut</dt><dd id="statut">–</dd>
-      <dt>Nœuds / déplacements</dt><dd id="noeuds">–</dd>
-      <dt>Temps (résolution d'un coup)</dt><dd id="temps">–</dd>
-      <dt>Nombre de placements</dt><dd id="nombre">–</dd>
-      <dt>Placement</dt><dd id="solution">–</dd>
-    </dl>
+    <div id="legende"></div>
+    <canvas id="structure" width="560" height="220"></canvas>
   </section>
 </main>
 
@@ -88,21 +102,51 @@
 <script>
 "use strict";
 const DESCRIPTIONS = {
-  occupation: "Backtracking ligne par ligne. Trois tableaux retiennent les colonnes et diagonales prises : tester une case = 3 lectures.",
-  naif: "Backtracking ligne par ligne. Pour tester une case, on compare avec toutes les caméras déjà posées (coût O(N)). Même arbre que occupation.",
-  bits: "Backtracking identique à occupation, mais les tableaux sont remplacés par trois entiers de 32 bits (masques). Même arbre, plus rapide.",
-  minconflits: "Placement aléatoire, puis on déplace une caméra en conflit vers la colonne qui crée le moins de conflits (graine 42, 100 essais au plus). Ne peut pas compter.",
+  occupation: "Backtracking ligne par ligne. Trois tableaux retiennent les colonnes et diagonales prises : tester une case = 3 lectures au plus. Le parking montre la zone de conflit des caméras posées.",
+  naif: "Backtracking ligne par ligne, sans mémoire : pour tester une case, on la compare à chaque caméra déjà posée (O(N)). Même arbre que occupation, mais chaque test coûte plus cher.",
+  bits: "Backtracking identique à occupation, mais chaque ligne reçoit trois entiers (masques de bits) : bit k à 1 = colonne k interdite. Tester une case = un seul ET.",
+  minconflits: "Placement aléatoire, puis on déplace une caméra en conflit vers la colonne qui crée le moins de conflits (graine 42, 100 essais au plus). Le dégradé montre le nombre de conflits de chaque case.",
 };
+
+// Couleurs communes
+const COULEUR = {
+  camera: "#14375e", conflit: "#c0392b", libre: "#7fd1a2", refus: "#f2a9a0", retrait: "#f5b971",
+  zone: "#f6d4cf", zoneFonce: "#e6b5ae", compare: "#7d8a98",
+};
+// Dégradé min-conflits : 0, 1, 2, 3, 4 conflits ou plus
+const CHALEUR = ["#d3efdc", "#eef3b4", "#fcd99b", "#f7ab86", "#e7796f"];
+
+const LEGENDES = {
+  naif: [["#7d8a98", "trait", "caméra comparée"], [COULEUR.conflit, "trait", "caméra qui attaque"],
+         [COULEUR.libre, "", "case libre → pose"], [COULEUR.refus, "", "case refusée"],
+         [COULEUR.retrait, "", "retour arrière"]],
+  occupation: [[COULEUR.zone, "", "zone de conflit (colonnes et diagonales prises)"],
+               [COULEUR.conflit, "trait", "ligne déjà prise qui refuse la case"],
+               [COULEUR.libre, "", "case libre → pose"], [COULEUR.refus, "", "case refusée"],
+               [COULEUR.retrait, "", "retour arrière"]],
+  bits: [[null, "1", "bit à 1 : colonne interdite pour cette ligne"], [null, "0", "bit à 0 : colonne libre"],
+         [COULEUR.libre, "", "case libre → pose"], [COULEUR.refus, "", "case refusée"],
+         [COULEUR.retrait, "", "retour arrière"]],
+  minconflits: [[CHALEUR[0], "", "0 conflit"], [CHALEUR[1], "", "1"], [CHALEUR[2], "", "2"],
+                [CHALEUR[3], "", "3"], [CHALEUR[4], "", "4 et plus"],
+                [COULEUR.conflit, "rond", "caméra en conflit"], [COULEUR.camera, "rond", "caméra sans conflit"]],
+};
+
 const $ = (id) => document.getElementById(id);
 const canvas = $("plateau");
 const ctx = canvas.getContext("2d");
+const canvasS = $("structure");
+const sctx = canvasS.getContext("2d");
 
 let generateur = null;     // animation en cours
 let minuteur = null;
 let enPause = false;
+let algoAnime = null;      // algorithme de l'animation affichée (null : résultat d'un coup)
+let nAnime = 0;
+let evt = null;            // dernier événement de l'animation
 let colonnes = [];         // placement affiché
-let surligne = null;       // {ligne, colonne, couleur}
-let conflits = [];         // lignes en conflit (min-conflits)
+let historique = [];       // min-conflits : caméras en conflit à chaque étape
+let dernierChoix = null;   // min-conflits : dernier déplacement choisi
 
 function mode() { return document.querySelector('input[name=mode]:checked').value; }
 
@@ -124,7 +168,22 @@ function majFormulaire() {
   if (mode() === "tout" && n > 11) msg = "Compter tous les placements au-delà de N = 11 peut prendre quelques secondes.";
   else if (algo !== "minconflits" && n > 24) msg = "Le backtracking devient lent ici (jusqu'à plusieurs secondes) : la page peut se figer.";
   else if (algo === "minconflits" && n > 100) msg = "Au-delà de N = 100, le placement est dessiné en points et l'animation n'est pas proposée.";
+  else if (algo !== "minconflits" && n > 16) msg = "L'animation est proposée jusqu'à N = 16.";
   $("avertissement").textContent = msg;
+  afficherLegende(algo);
+}
+
+function afficherLegende(algo) {
+  let html = "";
+  for (const [couleur, forme, texte] of LEGENDES[algo]) {
+    if (forme === "1") html += '<span><b style="color:#a8281b">1</b>' + texte + "</span>";
+    else if (forme === "0") html += '<span><b style="color:#137a4c">0</b>' + texte + "</span>";
+    else {
+      const style = "background:" + couleur + (forme === "rond" ? ";border-radius:50%;border:0" : "");
+      html += '<span><i class="' + forme + '" style="' + style + '"></i>' + texte + "</span>";
+    }
+  }
+  $("legende").innerHTML = html;
 }
 
 function lireN() {
@@ -143,41 +202,328 @@ function statut(texte, erreur) {
 }
 
 function effacerResultats() {
-  for (const id of ["noeuds", "temps", "nombre", "solution"]) $(id).textContent = "–";
+  for (const id of ["noeuds", "tests", "operations", "temps", "nombre", "solution"]) $(id).textContent = "–";
 }
 
-// ---------------------------------------------------------------- dessin
+function nombre(x) { return x.toLocaleString("fr-FR"); }
+
+// ---------------------------------------------------------------- dessin du parking
+function centre(c, l, k) { return [(k + 0.5) * c, (l + 0.5) * c]; }
+
+function caseColoree(c, l, k, couleur) {
+  ctx.fillStyle = couleur;
+  ctx.fillRect(k * c, l * c, c, c);
+}
+
+function trait(x1, y1, x2, y2, couleur, epaisseur) {
+  ctx.strokeStyle = couleur;
+  ctx.lineWidth = epaisseur;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+// Ligne entière qui passe par (l, k) : "col" verticale, "d1" diagonale /, "d2" diagonale \.
+function rayon(c, l, k, sorte, couleur, epaisseur) {
+  const T = canvas.width;
+  const [x, y] = centre(c, l, k);
+  if (sorte === "col") trait(x, 0, x, T, couleur, epaisseur);
+  else if (sorte === "d1") trait(x + T, y - T, x - T, y + T, couleur, epaisseur);
+  else trait(x - T, y - T, x + T, y + T, couleur, epaisseur);
+}
+
+function texteCase(c, l, k, texte, couleur) {
+  ctx.fillStyle = couleur;
+  ctx.font = "bold " + Math.round(c * 0.42) + "px Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const [x, y] = centre(c, l, k);
+  ctx.fillText(texte, x, y + 1);
+}
+
 function dessiner(n) {
   const T = canvas.width;
-  ctx.clearRect(0, 0, T, T);
   const c = T / n;
-  if (c >= 6) {
+  ctx.clearRect(0, 0, T, T);
+  const e = evt;
+
+  // 1. Fond : dégradé des conflits pour min-conflits, damier sinon.
+  const chaleur = algoAnime === "minconflits" && colonnes.length === n ? conflitsParCase(colonnes) : null;
+  for (let l = 0; l < n; l++) for (let k = 0; k < n; k++) {
+    if (chaleur) caseColoree(c, l, k, CHALEUR[Math.min(chaleur[l][k], 4)]);
+    else caseColoree(c, l, k, c >= 6 && (l + k) % 2 ? "#c9d4e2" : "#eef2f7");
+  }
+
+  // 2. Occupation : zone de conflit = cases dont la colonne ou une diagonale est prise.
+  if (e && algoAnime === "occupation") {
     for (let l = 0; l < n; l++) for (let k = 0; k < n; k++) {
-      ctx.fillStyle = (l + k) % 2 ? "#b8c6d8" : "#eef2f7";
-      ctx.fillRect(k * c, l * c, c, c);
+      if (colonnes[l] !== k && (e.colonneOccupee[k] || e.diag1Occupee[l + k] || e.diag2Occupee[l - k + n - 1])) {
+        caseColoree(c, l, k, (l + k) % 2 ? COULEUR.zoneFonce : COULEUR.zone);
+      }
     }
-  } else {
-    ctx.fillStyle = "#eef2f7";
-    ctx.fillRect(0, 0, T, T);
   }
-  if (surligne) {
-    ctx.fillStyle = surligne.couleur;
-    ctx.fillRect(surligne.colonne * c, surligne.ligne * c, c, c);
+
+  // 3. Case testée, posée ou retirée (backtracking).
+  if (e && algoAnime !== "minconflits" && e.ligne >= 0) {
+    ctx.strokeStyle = COULEUR.camera;            // ligne en cours de remplissage
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, e.ligne * c + 1, T - 2, c - 2);
+    const couleur = e.action === "retrait" ? COULEUR.retrait
+                  : e.action === "pose" || e.libre ? COULEUR.libre : COULEUR.refus;
+    caseColoree(c, e.ligne, e.colonne, couleur);
   }
-  const enConflit = new Set(conflits);
+
+  // 4. Ce qui distingue chaque approche.
+  if (e && e.action === "test" && algoAnime === "naif") {
+    // les caméras comparées une à une ; la dernière est celle qui attaque (s'il y en a une)
+    const [x, y] = centre(c, e.ligne, e.colonne);
+    for (let l = 0; l < e.comparees; l++) {
+      const [x2, y2] = centre(c, l, colonnes[l]);
+      const attaque = l === e.attaquant;
+      trait(x, y, x2, y2, attaque ? COULEUR.conflit : COULEUR.compare, attaque ? 3.5 : 1.5);
+    }
+  }
+  if (e && algoAnime === "occupation") {
+    if (e.action === "test") {                    // la ou les lignes déjà prises
+      if (e.col) rayon(c, e.ligne, e.colonne, "col", COULEUR.conflit, 3);
+      if (e.dg1) rayon(c, e.ligne, e.colonne, "d1", COULEUR.conflit, 3);
+      if (e.dg2) rayon(c, e.ligne, e.colonne, "d2", COULEUR.conflit, 3);
+    } else if (e.action === "pose") {             // la zone que la nouvelle caméra surveille
+      for (const sorte of ["col", "d1", "d2"]) rayon(c, e.ligne, e.colonne, sorte, "rgba(192,57,43,0.55)", 2);
+    }
+  }
+  if (e && algoAnime === "bits" && c >= 16) {
+    // chaque ligne en cours est un entier : bit k = 1 si la colonne k est interdite
+    for (let l = 0; l < n; l++) {
+      const m = e.masques[l];
+      if (!m) continue;
+      const interdit = m.colonnes | m.diag1 | m.diag2;
+      for (let k = 0; k < n; k++) {
+        if (colonnes[l] === k) continue;
+        const bit = (interdit >> k) & 1;
+        texteCase(c, l, k, String(bit), bit ? "#a8281b" : "#137a4c");
+      }
+    }
+  }
+  if (e && algoAnime === "minconflits" && e.action === "choix") {
+    const l = e.ligne;
+    ctx.strokeStyle = "#1a1a1a";
+    ctx.lineWidth = Math.max(2, c * 0.08);
+    ctx.strokeRect(1, l * c + 1, T - 2, c - 2);
+    for (const k of e.meilleures) {               // colonnes au minimum de conflits
+      ctx.strokeStyle = COULEUR.camera;
+      ctx.lineWidth = Math.max(1.5, c * 0.07);
+      ctx.strokeRect(k * c + 2, l * c + 2, c - 4, c - 4);
+    }
+    if (c >= 18) for (let k = 0; k < n; k++) if (k !== e.ancienne) texteCase(c, l, k, String(chaleur[l][k]), "#333");
+  }
+
+  // 5. Les caméras.
   for (let l = 0; l < colonnes.length; l++) {
     const k = colonnes[l];
     if (k < 0) continue;
-    ctx.fillStyle = enConflit.has(l) ? "#c0392b" : "#14375e";
-    const x = (k + 0.5) * c, y = (l + 0.5) * c;
+    const enConflit = chaleur && chaleur[l][k] > 0;
+    ctx.fillStyle = enConflit ? COULEUR.conflit : COULEUR.camera;
+    const [x, y] = centre(c, l, k);
     ctx.beginPath();
-    ctx.arc(x, y, Math.max(c * 0.36, 1.6), 0, Math.PI * 2);
+    ctx.arc(x, y, Math.max(c * 0.34, 1.6), 0, Math.PI * 2);
     ctx.fill();
     if (c >= 22) {                       // petit objectif de caméra
       ctx.fillStyle = "#fff";
       ctx.beginPath();
-      ctx.arc(x, y, c * 0.15, 0, Math.PI * 2);
+      ctx.arc(x, y, c * 0.14, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  // 6. Min-conflits : flèche du déplacement choisi.
+  if (e && algoAnime === "minconflits" && e.action === "choix" && e.nouvelle !== e.ancienne) {
+    const [x1, yCentre] = centre(c, e.ligne, e.ancienne);
+    const y = yCentre + c * 0.3;                 // sous les chiffres de la ligne
+    const [x2] = centre(c, e.ligne, e.nouvelle);
+    const sens = x2 > x1 ? 1 : -1;
+    const pointe = Math.max(5, c * 0.25);
+    trait(x1, y, x2 - sens * c * 0.3, y, "#1a1a1a", Math.max(2, c * 0.08));
+    ctx.fillStyle = "#1a1a1a";
+    ctx.beginPath();
+    ctx.moveTo(x2 - sens * c * 0.12, y);
+    ctx.lineTo(x2 - sens * (c * 0.12 + pointe), y - pointe * 0.6);
+    ctx.lineTo(x2 - sens * (c * 0.12 + pointe), y + pointe * 0.6);
+    ctx.fill();
+  }
+}
+
+// ---------------------------------------------------------------- dessin de la mémoire de l'algorithme
+function boite(x, y, w, h, fond, texte, bord, epaisseur) {
+  sctx.fillStyle = fond;
+  sctx.fillRect(x, y, w, h);
+  sctx.strokeStyle = bord || "#9aa6b2";
+  sctx.lineWidth = epaisseur || 1;
+  sctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  if (texte !== "" && w >= 9) {
+    sctx.fillStyle = "#1a1a1a";
+    sctx.font = Math.min(13, Math.round(w * 0.6)) + "px Consolas, monospace";
+    sctx.textAlign = "center";
+    sctx.fillText(texte, x + w / 2, y + h / 2 + 1);
+  }
+}
+
+function ecrire(texte, x, y, gras, couleur) {
+  sctx.fillStyle = couleur || "#1a1a1a";
+  sctx.font = (gras ? "600 " : "") + "13px Segoe UI, Arial, sans-serif";
+  sctx.textAlign = "left";
+  sctx.fillText(texte, x, y);
+}
+
+function dessinerStructure(n) {
+  const W = canvasS.width, H = canvasS.height;
+  sctx.clearRect(0, 0, W, H);
+  sctx.textBaseline = "middle";
+  const e = evt;
+  if (!e || !algoAnime) {
+    ecrire("Pendant l'animation, la mémoire utilisée par l'algorithme s'affiche ici.", 12, H / 2, false, "#5b6672");
+    return;
+  }
+  if (algoAnime === "naif") structureNaif(n, e, W);
+  else if (algoAnime === "occupation") structureOccupation(n, e, W);
+  else if (algoAnime === "bits") structureBits(n, e, W);
+  else structureMinconflits(n, e, W, H);
+}
+
+function structureNaif(n, e, W) {
+  ecrire("Mémoire de naif : seulement colonneDe[ligne] (la colonne de chaque caméra).", 12, 16, true);
+  const w = Math.min(40, (W - 24) / n);
+  for (let l = 0; l < n; l++) {
+    let fond = "#fff";
+    if (e.action === "test" && l < e.comparees) fond = l === e.attaquant ? COULEUR.refus : "#dde3ea";
+    const enCours = l === e.ligne;
+    boite(12 + l * w, 40, w, 30, fond, colonnes[l] >= 0 ? String(colonnes[l]) : "·",
+          enCours ? COULEUR.camera : null, enCours ? 3 : 1);
+    sctx.fillStyle = "#5b6672";
+    sctx.font = "10px Segoe UI, Arial";
+    sctx.textAlign = "center";
+    sctx.fillText(String(l), 12 + l * w + w / 2, 80);
+  }
+  if (e.action === "test") {
+    const fin = e.attaquant >= 0 ? " → attaquée par la ligne " + e.attaquant + " : refusée." : " → aucune attaque : libre.";
+    ecrire("Case (" + e.ligne + ", " + e.colonne + ") : " + e.comparees + " comparaison(s)" + fin, 12, 112);
+  }
+  ecrire("Une comparaison : même colonne, ou |c − colonne| = écart de lignes (même diagonale).", 12, 142, false, "#5b6672");
+  ecrire("Rien n'est retenu : chaque test refait jusqu'à N − 1 comparaisons → O(N) par case.", 12, 164, false, "#5b6672");
+  ecrire("Moyenne : " + (e.operations / Math.max(e.tests, 1)).toFixed(2) + " comparaison(s) par case testée.", 12, 192, true);
+}
+
+function structureOccupation(n, e, W) {
+  const l = e.ligne, k = e.colonne;
+  const lus = e.action === "test" || e.action === "pose";
+  const tableaux = [
+    ["colonneOccupee[colonne]  (N cases)", e.colonneOccupee, k, e.col],
+    ["diag1Occupee[ligne + colonne]  (diagonales /, 2N − 1 cases)", e.diag1Occupee, l + k, e.dg1],
+    ["diag2Occupee[ligne − colonne + N − 1]  (diagonales \\, 2N − 1 cases)", e.diag2Occupee, l - k + n - 1, e.dg2],
+  ];
+  let y = 12;
+  for (const [titre, tab, indice, occupe] of tableaux) {
+    ecrire(titre, 12, y, true);
+    const w = Math.min(34, (W - 24) / tab.length);
+    for (let i = 0; i < tab.length; i++) {
+      const lu = lus && l >= 0 && i === indice;
+      const bord = lu ? (e.action === "test" && occupe ? COULEUR.conflit : "#1b8a5a") : null;
+      boite(12 + i * w, y + 12, w, 24, tab[i] ? COULEUR.camera : "#eef2f7", "", bord, lu ? 3 : 1);
+    }
+    y += 54;
+  }
+  let texte = "Bleu = case de tableau à vrai (déjà prise). Encadré = case lue pour ce test.";
+  if (e.action === "test") {
+    texte = "Case (" + l + ", " + k + ") : colonne " + (e.col ? "prise" : "libre") + ", diagonale / " + (e.dg1 ? "prise" : "libre")
+          + ", diagonale \\ " + (e.dg2 ? "prise" : "libre") + (e.libre ? " → libre." : " → refusée.");
+  }
+  ecrire(texte, 12, 186);
+  ecrire("Moyenne : " + (e.operations / Math.max(e.tests, 1)).toFixed(2) + " lecture(s) de tableau par case testée (au plus 3).", 12, 204, true);
+}
+
+function structureBits(n, e, W) {
+  const m = e.ligne >= 0 ? e.masques[e.ligne] : null;
+  if (!m) { ecrire("Recherche terminée.", 12, 20, true); return; }
+  const w = W / n;                       // une case par colonne, alignée sur le parking
+  const lignes = [
+    ["colonnes", m.colonnes, COULEUR.camera],
+    ["diag1  (/, glisse d'une colonne à gauche à chaque ligne : >>> 1)", m.diag1, COULEUR.camera],
+    ["diag2  (\\, glisse d'une colonne à droite à chaque ligne : << 1)", m.diag2, COULEUR.camera],
+    ["interdit = colonnes | diag1 | diag2", m.colonnes | m.diag1 | m.diag2, COULEUR.conflit],
+  ];
+  let y = 10;
+  for (const [nom, masque, couleur] of lignes) {
+    const valeur = masque & ((1 << n) - 1);       // seuls les N premiers bits comptent
+    ecrire(nom + "   = " + valeur, 4, y, true);
+    for (let k = 0; k < n; k++) {
+      const bit = (masque >> k) & 1;
+      const teste = k === e.colonne && (e.action === "test" || e.action === "pose");
+      boite(k * w, y + 10, w, 22, bit ? couleur : "#fff", bit ? "" : "0",
+            teste ? (bit && nom.startsWith("interdit") ? COULEUR.conflit : "#1b8a5a") : null, teste ? 3 : 1);
+      if (bit) {                                  // chiffre blanc sur fond coloré
+        sctx.fillStyle = "#fff";
+        sctx.font = "13px Consolas, monospace";
+        sctx.textAlign = "center";
+        sctx.fillText("1", k * w + w / 2, y + 22);
+      }
+    }
+    y += 42;
+  }
+  ecrire("Ligne " + e.ligne + " : bit k = colonne k (bit 0 à gauche, comme le parking). Test : interdit & (1 << k).",
+         4, 186, false, "#5b6672");
+  ecrire("Ligne suivante : colonnes | bit,  (diag1 | bit) >>> 1,  (diag2 | bit) << 1.", 4, 204, false, "#5b6672");
+}
+
+function structureMinconflits(n, e, W, H) {
+  // Courbe : nombre de caméras en conflit après chaque déplacement.
+  ecrire("Caméras en conflit après chaque déplacement (essai " + e.essai + ")", 12, 12, true);
+  const x0 = 34, x1 = W - 10, y0 = 104, y1 = 26;
+  let max = 1;
+  for (const h of historique) max = Math.max(max, h.v);
+  sctx.strokeStyle = "#c9d2dc";
+  sctx.lineWidth = 1;
+  sctx.strokeRect(x0, y1, x1 - x0, y0 - y1);
+  sctx.fillStyle = "#5b6672";
+  sctx.font = "11px Segoe UI, Arial";
+  sctx.textAlign = "right";
+  sctx.fillText(String(max), x0 - 4, y1 + 4);
+  sctx.fillText("0", x0 - 4, y0 - 2);
+  if (historique.length > 1) {
+    sctx.strokeStyle = COULEUR.conflit;
+    sctx.lineWidth = 2;
+    sctx.beginPath();
+    historique.forEach((h, i) => {
+      const x = x0 + (i / (historique.length - 1)) * (x1 - x0);
+      const y = y0 - (h.v / max) * (y0 - y1);
+      if (i === 0) sctx.moveTo(x, y); else sctx.lineTo(x, y);
+    });
+    sctx.stroke();
+  }
+
+  // Barres : pour la ligne choisie, nombre de conflits de chaque colonne.
+  const d = dernierChoix;
+  if (!d) return;
+  const couts = conflitsParCase(d.cols)[d.ligne];
+  ecrire("Ligne " + d.ligne + " : conflits par colonne (minimum " + d.minimum + " ; "
+         + d.meilleures.length + " à égalité → tirage au hasard)", 12, 124, true);
+  let maxC = 1;
+  for (const v of couts) maxC = Math.max(maxC, v);
+  const w = (x1 - x0) / n, base = H - 6, haut = 62;
+  for (let k = 0; k < n; k++) {
+    const h = Math.max(2, (couts[k] / maxC) * haut);
+    sctx.fillStyle = k === d.nouvelle ? "#1b8a5a" : d.meilleures.includes(k) ? "#7fd1a2" : "#c9d2dc";
+    sctx.fillRect(x0 + k * w + 0.5, base - h, Math.max(w - 1, 1), h);
+    if (w >= 14) {                                // valeur au-dessus de la barre
+      sctx.fillStyle = "#1a1a1a";
+      sctx.font = "11px Consolas, monospace";
+      sctx.textAlign = "center";
+      sctx.fillText(String(couts[k]), x0 + k * w + w / 2, base - h - 7);
+    }
+    if (k === d.ancienne) {
+      sctx.strokeStyle = COULEUR.conflit;
+      sctx.lineWidth = 2;
+      sctx.strokeRect(x0 + k * w + 0.5, base - haut, Math.max(w - 1, 1), haut);
     }
   }
 }
@@ -198,13 +544,14 @@ function resoudreMaintenant() {
   setTimeout(() => {
     const r = resoudre(algo, n, tout);
     colonnes = r.solution || [];
-    surligne = null; conflits = [];
+    algoAnime = null; evt = null;
     dessiner(n);
-    $("noeuds").textContent = r.noeuds.toLocaleString("fr-FR");
+    dessinerStructure(n);
+    $("noeuds").textContent = nombre(r.noeuds);
     $("temps").textContent = r.ms.toFixed(r.ms < 1 ? 3 : 1) + " ms";
     if (tout) {
-      $("nombre").textContent = r.solutions.toLocaleString("fr-FR");
-      statut("Terminé : " + r.solutions.toLocaleString("fr-FR") + " placement(s).");
+      $("nombre").textContent = nombre(r.solutions);
+      statut("Terminé : " + nombre(r.solutions) + " placement(s).");
     } else if (r.solution) {
       $("nombre").textContent = "1 (le premier trouvé)";
       afficherSolution(r.solution);
@@ -218,7 +565,8 @@ function resoudreMaintenant() {
 }
 
 // ---------------------------------------------------------------- animation
-function delai() { return Math.round(600 * Math.pow(1 - $("vitesse").value / 100, 2.2)); }
+// Délai entre deux étapes (ms). Aux vitesses élevées, plusieurs étapes passent par image.
+function delai() { return 600 * Math.pow(1 - $("vitesse").value / 100, 2.2); }
 
 function boutonsAnimation(enCours) {
   $("pause").disabled = !enCours;
@@ -227,61 +575,113 @@ function boutonsAnimation(enCours) {
   $("animer").disabled = enCours;
 }
 
-function animer() {
+// Prépare une animation ; renvoie false si elle n'est pas possible.
+function demarrer() {
   arreter();
   const n = lireN();
-  if (n === null) return;
+  if (n === null) return false;
   const algo = $("algo").value;
-  if (mode() === "tout") { statut("L'animation montre un placement : choisissez « un placement ».", true); return; }
+  if (mode() === "tout") { statut("L'animation montre un placement : choisissez « un placement ».", true); return false; }
   if (algo === "minconflits" ? n > 100 : n > 16) {
     statut("Animation limitée à N ≤ " + (algo === "minconflits" ? 100 : 16) + " : utilisez « Résoudre ».", true);
-    return;
+    return false;
   }
   effacerResultats();
-  colonnes = []; surligne = null; conflits = [];
-  dessiner(n);
+  colonnes = []; evt = null; historique = []; dernierChoix = null;
+  algoAnime = algo; nAnime = n;
   generateur = pasAPas(algo, n);
   enPause = false;
   $("pause").textContent = "Pause";
   boutonsAnimation(true);
   statut("Animation en cours…");
-  pas(n, algo);
+  return true;
 }
 
-function pas(n, algo) {
-  if (!generateur) return;
-  if (enPause) { minuteur = setTimeout(() => pas(n, algo), 100); return; }
+function animer() {
+  if (demarrer()) boucle();
+}
+
+function pasSuivant() {
+  if (!generateur && !demarrer()) return;
+  enPause = true;
+  clearTimeout(minuteur);
+  $("pause").textContent = "Reprendre";
+  if (lireEvenement()) afficherEvenement();
+}
+
+function boucle() {
+  if (!generateur || enPause) return;
+  const d = delai();
+  const parImage = d >= 10 ? 1 : Math.ceil(10 / (d + 0.05));   // étapes traitées avant de dessiner
+  for (let i = 0; i < parImage; i++) {
+    if (!lireEvenement()) return;
+  }
+  afficherEvenement();
+  minuteur = setTimeout(boucle, Math.max(d, 10));
+}
+
+// Lit l'événement suivant ; renvoie false quand l'animation est terminée (et affiche la fin).
+function lireEvenement() {
   const { value: e, done } = generateur.next();
-  if (done) { arreter(); return; }
+  if (done) { arreter(); return false; }
+  evt = e;
   colonnes = e.cols;
-  surligne = null;
-  conflits = [];
-  let attente = delai();
-  if (e.action === "pose") surligne = { ligne: e.ligne, colonne: e.colonne, couleur: "#a8e0c0" };
-  else if (e.action === "retrait") { surligne = { ligne: e.ligne, colonne: e.colonne, couleur: "#f2b8b0" }; }
-  else if (e.action === "etat") { conflits = e.conflits; }
-  dessiner(n);
-  $("noeuds").textContent = e.noeuds.toLocaleString("fr-FR");
-  if (e.action === "fin") {
-    colonnes = e.trouve ? e.cols.slice() : [];
-    dessiner(n);
-    if (e.trouve) {
-      afficherSolution(colonnes);
-      $("nombre").textContent = "1 (le premier trouvé)";
-      const ok = estValide(colonnes);
-      statut(ok ? "Terminé : placement valide." : "Placement INVALIDE !", !ok);
-    } else {
-      $("nombre").textContent = "0";
-      statut(algo === "minconflits" && n >= 4 ? "Aucune solution trouvée (100 essais épuisés)." : "Aucune solution (N = " + n + ").", false);
-    }
-    generateur = null;
-    boutonsAnimation(false);
+  if (e.action === "etat") historique.push({ essai: e.essai, v: e.nombreConflits });
+  if (e.action === "choix") dernierChoix = { ligne: e.ligne, ancienne: e.ancienne, nouvelle: e.nouvelle,
+                                             minimum: e.minimum, meilleures: e.meilleures, cols: e.cols.slice() };
+  if (e.action === "fin") { terminer(e); return false; }
+  return true;
+}
+
+function afficherCompteurs(e) {
+  $("noeuds").textContent = nombre(e.noeuds);
+  if (algoAnime === "minconflits") {
+    $("tests").textContent = "–";
+    $("operations").textContent = nombre(e.noeuds * nAnime) + " évaluations de colonne (N par déplacement)";
     return;
   }
-  if (algo === "minconflits") $("statut").textContent = "Essai " + e.essai + " : " + e.nombreConflits + " caméra(s) en conflit";
-  else $("statut").textContent = e.action === "pose" ? "Pose d'une caméra : ligne " + e.ligne + ", colonne " + e.colonne
-                                                    : "Impasse : retour arrière (ligne " + e.ligne + ")";
-  minuteur = setTimeout(() => pas(n, algo), attente);
+  $("tests").textContent = nombre(e.tests);
+  const unite = { naif: " comparaisons avec les caméras posées",
+                  occupation: " lectures de tableau",
+                  bits: " ET sur un entier (un par case)" }[algoAnime];
+  $("operations").textContent = nombre(e.operations) + unite;
+}
+
+function afficherEvenement() {
+  const e = evt, n = nAnime;
+  dessiner(n);
+  dessinerStructure(n);
+  afficherCompteurs(e);
+  let texte = "";
+  if (e.action === "test") texte = "Test de la case (ligne " + e.ligne + ", colonne " + e.colonne + ") : " + (e.libre ? "libre." : "refusée.");
+  else if (e.action === "pose") texte = "Pose d'une caméra : ligne " + e.ligne + ", colonne " + e.colonne + ".";
+  else if (e.action === "retrait") texte = "Impasse en ligne " + (e.ligne + 1) + " : retour arrière, on retire la caméra (" + e.ligne + ", " + e.colonne + ").";
+  else if (e.action === "etat") texte = "Essai " + e.essai + " : " + e.nombreConflits + " caméra(s) en conflit.";
+  else if (e.action === "choix") {
+    texte = "Essai " + e.essai + " : la caméra de la ligne " + e.ligne
+          + (e.nouvelle === e.ancienne ? " reste en colonne " + e.nouvelle
+                                       : " passe de la colonne " + e.ancienne + " à la colonne " + e.nouvelle)
+          + " (" + e.minimum + " conflit(s)).";
+  }
+  statut(texte, false);
+}
+
+function terminer(e) {
+  colonnes = e.trouve ? e.cols.slice() : [];
+  evt = e;
+  dessiner(nAnime);
+  dessinerStructure(nAnime);
+  afficherCompteurs(e);
+  if (e.trouve) {
+    afficherSolution(colonnes);
+    $("nombre").textContent = "1 (le premier trouvé)";
+    const ok = estValide(colonnes);
+    statut(ok ? "Terminé : placement valide." : "Placement INVALIDE !", !ok);
+  } else {
+    $("nombre").textContent = "0";
+    statut(algoAnime === "minconflits" && nAnime >= 4 ? "Aucune solution trouvée (100 essais épuisés)." : "Aucune solution (N = " + nAnime + ").", false);
+  }
+  arreter();
 }
 
 function arreter() {
@@ -289,20 +689,26 @@ function arreter() {
   minuteur = null;
   generateur = null;
   enPause = false;
+  $("pause").textContent = "Pause";
   boutonsAnimation(false);
 }
 
 $("resoudre").onclick = resoudreMaintenant;
 $("animer").onclick = animer;
-$("pause").onclick = () => { enPause = !enPause; $("pause").textContent = enPause ? "Reprendre" : "Pause"; };
+$("pas").onclick = pasSuivant;
+$("pause").onclick = () => {
+  enPause = !enPause;
+  $("pause").textContent = enPause ? "Reprendre" : "Pause";
+  if (enPause) clearTimeout(minuteur); else boucle();
+};
 $("stop").onclick = () => { arreter(); statut("Animation arrêtée."); };
 $("algo").onchange = majFormulaire;
 $("n").oninput = majFormulaire;
 document.querySelectorAll("input[name=mode]").forEach((r) => r.onchange = majFormulaire);
 
 majFormulaire();
-colonnes = [];
 dessiner(8);
+dessinerStructure(8);
 </script>
 </body>
 </html>

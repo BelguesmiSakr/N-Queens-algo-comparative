@@ -208,6 +208,23 @@ Ouvrez `interface/index.html` dans un navigateur (double-clic, aucune installati
 choisir l'algorithme et N, de résoudre d'un coup ou d'animer la recherche pas à pas, et affiche le
 placement sur le parking, les nœuds, le temps et la validité. `interface/algos.js` reprend les
 algorithmes du projet : mêmes placements et mêmes nœuds que les programmes C et JavaScript.
+
+L'animation montre ce qui distingue chaque approche (bouton « Pas suivant » pour avancer étape
+par étape, utile à l'oral) :
+
+- `naif` : pour chaque case testée, des traits vers les caméras comparées une à une ; la
+  caméra qui attaque est en rouge. Seule mémoire affichée : `colonneDe`.
+- `occupation` : la zone de conflit (colonnes et diagonales prises) est colorée ; à chaque
+  pose, les 3 lignes surveillées par la nouvelle caméra ; à chaque refus, la ligne déjà prise.
+  Sous le parking, les 3 tableaux avec la case lue encadrée.
+- `bits` : chaque ligne en cours affiche ses bits (1 = colonne interdite) ; sous le parking, les
+  masques `colonnes`, `diag1`, `diag2` et leur OU, alignés sur les colonnes.
+- `minconflits` : dégradé du vert au rouge selon le nombre de conflits de chaque case, flèche du
+  déplacement choisi, courbe des caméras en conflit et coûts de la ligne choisie.
+
+Le compteur « Coût des tests » compare le travail par case : pour N = 16 (même arbre, 10 052
+nœuds), 827 932 comparaisons pour `naif`, 246 043 lectures de tableau pour `occupation`,
+160 712 ET pour `bits`.
 Pour dessiner dans le terminal : `python scripts/afficher.py occupation 8`.
 
 ## Vérifier que les deux versions donnent la même sortie
@@ -328,7 +345,7 @@ graphiques générés par `python scripts/graphiques.py` : `results/temps_un_pla
 
 Explication simplifiée des mesures et des comparaisons : [results/rapport.md](results/rapport.md).
 
-## Point de reprise (dernière mise à jour : 02/12/2026)
+## Point de reprise (dernière mise à jour : 04/12/2026)
 
 Groupe : Sakr Belguesmi, Amani Cherif, Mouloud Oumaouche.
 
@@ -384,6 +401,15 @@ Cette section permet de reprendre le travail dans une nouvelle session.
   cas, comme le programme vide ; JS : ~41 Mo pour Node seul, + 5 Mo au plus (minconflits 10000).
 - **Seuil d'une seconde** par approche et par langage : `results/rapport.md`, section 4.
 - Reste inconnu : la machine des mesures historiques (`results/mesures.csv`).
+
+### Interface (04/12/2026)
+
+- `interface/index.html` montre la différence entre les approches (voir
+  [Interface graphique](#interface-graphique)). Animation vérifiée : mêmes placements et mêmes
+  nœuds que `resoudre` pour N = 1 à 14 (60 pour min-conflits).
+- **Correction** : le commit `c691da6` (interface) avait remis par erreur une ancienne version de
+  `javascript/nreines.js`, sans `minconflits` ni `bits` (comparer.py : 35 cas sur 57). Le fichier
+  a été rétabli depuis `5b47be2` : de nouveau **57 sur 57** et **234 vérifications** réussies.
 
 ### Prochaines étapes
 
@@ -597,9 +623,11 @@ Vérifier aussi à la main, dans les deux langages, que le vérificateur affiche
 - [x] Étape 3 : cas limites et entrées invalides (29 cas identiques sur 29)
 - [x] Étape 4 : mesures et graphiques, nœuds, temps par nœud, mémoire de base
 - [x] Étape 5 : min-conflits, vérificateurs, mesures et bonus masques de bits
+- [x] Interface graphique : animation propre à chaque approche (04/12/2026)
 - [x] Étape 6 (rédaction) : rapport d'analyse `docs/rapport_analyse.pdf` (5 pages, plan en 6 parties),
   support d'oral `docs/support_oral.pdf` et `docs/notes_oral.md`
-  - [ ] à faire par le groupe : répéter l'oral en se chronométrant,
+  - [ ] à faire par le groupe : répéter l'oral en se chronométrant (avec une démonstration de
+    l'interface, bouton « Pas suivant »),
     déposer la version finale à l'heure demandée
 
 ### Régénérer les PDF de l'étape 6

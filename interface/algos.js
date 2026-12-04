@@ -98,38 +98,87 @@ function resoudreBacktracking(algo, n, tout) {
 }
 
 // ------------------------------------------------------------------
-// Backtracking : animation (même arbre pour naïf, occupation et bits)
+// Backtracking : animation pas à pas
 // ------------------------------------------------------------------
+// Les trois approches parcourent le même arbre (mêmes poses, dans le même ordre).
+// Seule la façon de TESTER une case change ; chaque événement "test" décrit ce test,
+// pour que l'interface montre la différence :
+//   naif        -> les caméras déjà posées comparées une à une (jusqu'à N comparaisons) ;
+//   occupation  -> les 3 cases de tableau lues (colonne, diagonale /, diagonale \) ;
+//   bits        -> un seul ET sur le masque des cases interdites de la ligne.
+// Événements : "test", "pose", "retrait" (retour arrière) et "fin".
 
-function* animationBacktracking(n) {
+function* animationBacktracking(algo, n) {
     const colonneDe = new Array(n).fill(-1);
     const colonneOccupee = new Array(n).fill(false);
     const diag1Occupee = new Array(2 * n - 1).fill(false);
     const diag2Occupee = new Array(2 * n - 1).fill(false);
+    const masques = new Array(n).fill(null);   // masques reçus par chaque ligne en cours
     let noeuds = 0;
+    let tests = 0;          // cases testées
+    let operations = 0;     // comparaisons (naif), lectures de tableau (occupation), ET (bits)
     let trouve = false;
 
-    function* placer(ligne) {
+    // Teste la case (ligne, colonne) comme le ferait l'approche choisie.
+    function tester(ligne, colonne) {
+        tests++;
+        if (algo === "naif") {
+            for (let l = 0; l < ligne; l++) {
+                operations++;
+                const c = colonneDe[l];
+                if (c === colonne || Math.abs(c - colonne) === ligne - l) {
+                    return { libre: false, comparees: l + 1, attaquant: l };
+                }
+            }
+            return { libre: true, comparees: ligne, attaquant: -1 };
+        }
+        if (algo === "occupation") {
+            const col = colonneOccupee[colonne];
+            const dg1 = diag1Occupee[ligne + colonne];
+            const dg2 = diag2Occupee[ligne - colonne + n - 1];
+            // le && s'arrête à la première case occupée : 1 à 3 lectures
+            operations += col ? 1 : dg1 ? 2 : 3;
+            return { libre: !col && !dg1 && !dg2, col, dg1, dg2 };
+        }
+        operations++;
+        const m = masques[ligne];
+        const interdit = m.colonnes | m.diag1 | m.diag2;
+        return { libre: (interdit & (1 << colonne)) === 0 };
+    }
+
+    function evenement(action, ligne, colonne, detail) {
+        return Object.assign({ action, ligne, colonne, cols: colonneDe, masques,
+                               colonneOccupee, diag1Occupee, diag2Occupee,
+                               noeuds, tests, operations }, detail);
+    }
+
+    // colonnes, diag1, diag2 : les trois masques de bits de l'approche "bits".
+    function* placer(ligne, colonnes, diag1, diag2) {
         if (ligne === n) { trouve = true; return; }
+        masques[ligne] = { colonnes, diag1, diag2 };
         for (let colonne = 0; colonne < n; colonne++) {
-            const d1 = ligne + colonne;
-            const d2 = ligne - colonne + n - 1;
-            if (!colonneOccupee[colonne] && !diag1Occupee[d1] && !diag2Occupee[d2]) {
+            const resultat = tester(ligne, colonne);
+            yield evenement("test", ligne, colonne, resultat);
+            if (resultat.libre) {
+                const d1 = ligne + colonne;
+                const d2 = ligne - colonne + n - 1;
+                const bit = 1 << colonne;
                 colonneOccupee[colonne] = diag1Occupee[d1] = diag2Occupee[d2] = true;
                 colonneDe[ligne] = colonne;
                 noeuds++;
-                yield { action: "pose", ligne, colonne, cols: colonneDe, noeuds };
-                yield* placer(ligne + 1);
+                yield evenement("pose", ligne, colonne, {});
+                yield* placer(ligne + 1, colonnes | bit, (diag1 | bit) >>> 1, (diag2 | bit) << 1);
                 if (trouve) return;
                 colonneOccupee[colonne] = diag1Occupee[d1] = diag2Occupee[d2] = false;
                 colonneDe[ligne] = -1;
-                yield { action: "retrait", ligne, colonne, cols: colonneDe, noeuds };
+                yield evenement("retrait", ligne, colonne, {});
             }
         }
+        masques[ligne] = null;
     }
 
-    yield* placer(0);
-    yield { action: "fin", trouve, cols: colonneDe, noeuds };
+    yield* placer(0, 0, 0, 0);
+    yield evenement("fin", -1, -1, { trouve });
 }
 
 // ------------------------------------------------------------------
@@ -202,6 +251,12 @@ function* minconflits(n) {
                 if (conflits === minimum) meilleures[nombreMeilleures++] = colonne;
             }
             colonne = meilleures[hasard(nombreMeilleures)];
+            // Pour l'animation : la caméra choisie, avant son déplacement.
+            if (n <= 100) {
+                yield { action: "choix", essai, ligne, ancienne: colonneDe[ligne], nouvelle: colonne,
+                        minimum, meilleures: meilleures.slice(0, nombreMeilleures),
+                        cols: colonneDe, noeuds };
+            }
             colonneDe[ligne] = colonne;
             nbColonne[colonne]++;
             nbDiag1[ligne + colonne]++;
@@ -231,7 +286,7 @@ function resoudre(algo, n, tout) {
 }
 
 function pasAPas(algo, n) {
-    return algo === "minconflits" ? minconflits(n) : animationBacktracking(n);
+    return algo === "minconflits" ? minconflits(n) : animationBacktracking(algo, n);
 }
 
 // Vrai si les N caméras sont sur N colonnes distinctes et N diagonales distinctes.
@@ -247,6 +302,31 @@ function estValide(cols) {
     return true;
 }
 
+// Pour chaque case, nombre de caméras des AUTRES lignes qui l'attaquent : c'est le nombre
+// de conflits qu'aurait la caméra de cette ligne si on la déplaçait sur cette case.
+// (Même calcul que min-conflits ; sert à colorer le parking en dégradé.)
+function conflitsParCase(cols) {
+    const n = cols.length;
+    const nbColonne = new Array(n).fill(0);
+    const nbDiag1 = new Array(2 * n - 1).fill(0);
+    const nbDiag2 = new Array(2 * n - 1).fill(0);
+    for (let l = 0; l < n; l++) {
+        nbColonne[cols[l]]++;
+        nbDiag1[l + cols[l]]++;
+        nbDiag2[l - cols[l] + n - 1]++;
+    }
+    const grille = [];
+    for (let l = 0; l < n; l++) {
+        const ligne = new Array(n);
+        for (let k = 0; k < n; k++) {
+            ligne[k] = nbColonne[k] + nbDiag1[l + k] + nbDiag2[l - k + n - 1];
+            if (cols[l] === k) ligne[k] -= 3;   // la caméra ne s'attaque pas elle-même
+        }
+        grille.push(ligne);
+    }
+    return grille;
+}
+
 if (typeof module !== "undefined") {
-    module.exports = { LIMITES, resoudre, pasAPas, estValide };
+    module.exports = { LIMITES, resoudre, pasAPas, estValide, conflitsParCase };
 }
